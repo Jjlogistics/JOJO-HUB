@@ -1,0 +1,45 @@
+Dependencies
+
+node_modules/
+
+Build output
+
+dist/
+build/
+coverage/
+
+Environment variables and secrets
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+Firebase local configuration and emulator data
+
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*-debug.log
+emulator-data/
+
+Firebase service-account credentials
+
+service-account.json
+firebase-adminsdk.json
+serviceAccountKey.json
+
+Editor and operating-system files
+
+.vscode/
+.DS_Store
+Thumbs.db
+
+Logs and temporary files
+
+*.log
+*.tmp
+*.bak
+# Temporary dependency-upgrade backups
+*.before-admin-upgrade

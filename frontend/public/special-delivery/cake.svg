@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#f3f1ed"/>
+  <ellipse cx="200" cy="380" rx="140" ry="14" fill="#e5e3dc"/>
+  <g transform="translate(80, 60)">
+    <path d="M20 20 L140 20 Q150 20 150 30 L150 180 Q150 190 140 190 L20 190 Q10 190 10 180 L10 30 Q10 20 20 20 Z" fill="#fff8e8" stroke="#c9a86a" strokeWidth="1.5"/>
+    <ellipse cx="85" cy="60" rx="40" ry="16" fill="#c9a86a" opacity="0.15"/>
+    <path d="M45 55 Q85 35 125 55" stroke="#c9a86a" strokeWidth="2" fill="none" opacity="0.5"/>
+    <path d="M45 75 Q85 60 125 75" stroke="#8f7a5a" strokeWidth="1.5" fill="none" opacity="0.4"/>
+    <ellipse cx="85" cy="110" rx="35" ry="14" fill="#8f7a5a" opacity="0.1"/>
+    <path d="M50 105 Q85 90 120 105" stroke="#8f7a5a" strokeWidth="1.5" fill="none" opacity="0.4"/>
+    <path d="M50 125 Q85 115 120 125" stroke="#8f7a5a" strokeWidth="1" fill="none" opacity="0.3"/>
+    <ellipse cx="85" cy="150" rx="30" ry="12" fill="#c9a86a" opacity="0.1"/>
+    <path d="M55 145 Q85 135 115 145" stroke="#c9a86a" strokeWidth="1.5" fill="none" opacity="0.5"/>
+    <path d="M85 190 Q85 200 85 210" stroke="#c9a86a" strokeWidth="3" strokeLinecap="round"/>
+    <ellipse cx="85" cy="205" rx="12" ry="6" fill="#c9a86a" opacity="0.2"/>
+    <path d="M73 195 Q85 185 97 195" stroke="#c9a86a" strokeWidth="2" fill="none" opacity="0.6"/>
+    <path d="M73 200 Q85 190 97 200" stroke="#8f7a5a" strokeWidth="1.5" fill="none" opacity="0.4"/>
+    <rect x="75" y="190" width="20" height="30" rx="2" fill="#c9a86a" opacity="0.3"/>
+    <rect x="70" y="200" width="30" height="8" rx="2" fill="#8f7a5a" opacity="0.2"/>
+  </g>
+</svg>

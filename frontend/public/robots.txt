@@ -1,0 +1,26 @@
+# JOJO HUB Robots.txt
+# Allows crawling of public pages while protecting private/user-specific areas
+
+User-agent: *
+Allow: /
+
+# Disallow private/transactional pages
+Disallow: /login
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account/
+Disallow: /wishlist
+
+# Allow specific public paths that might be under disallowed prefixes
+Allow: /shop
+Allow: /categories
+Allow: /product/
+Allow: /about
+Allow: /how-it-works
+Allow: /contact
+Allow: /special-delivery
+
+# Crawl-delay for respectful crawling
+Crawl-delay: 10

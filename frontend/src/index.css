@@ -1,0 +1,94 @@
+@import 'flag-icons/css/flag-icons.css';
+@import './styles/base/variables.css';
+@import './styles/base/reset.css';
+@import './styles/utilities.css';
+@import './styles/components/buttons.css';
+@import './styles/components/forms.css';
+@import './styles/components/country-select.css';
+@import './styles/components/currency.css';
+@import './styles/components/cards.css';
+@import './styles/components/badges.css';
+@import './styles/components/media.css';
+@import './styles/components/header.css';
+@import './styles/components/catalog-data-notice.css';
+@import './styles/components/hero.css';
+@import './styles/components/featured-categories.css';
+@import './styles/components/product-card.css';
+@import './styles/components/new-arrivals.css';
+@import './styles/components/best-sellers.css';
+@import './styles/components/special-delivery.css';
+@import './styles/components/personalized-products.css';
+@import './styles/components/why-jojo-hub.css';
+@import './styles/components/how-it-works.css';
+@import './styles/components/customer-reviews.css';
+@import './styles/components/join-us.css';
+@import './styles/components/final-cta.css';
+@import './styles/components/footer.css';
+@import './styles/components/shop.css';
+@import './styles/components/product-details.css';
+@import './styles/components/cart.css';
+@import './styles/components/wishlist.css';
+@import './styles/components/checkout.css';
+@import './styles/components/auth.css';
+@import './styles/components/account.css';
+@import './styles/components/customer-pages.css';
+
+:root {
+  font-family: var(--font-sans);
+  line-height: var(--line-height-body);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text);
+  background: var(--color-background);
+  font-synthesis: none;
+  color-scheme: light;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  background: var(--color-background);
+}
+
+.link {
+  color: var(--color-text);
+  text-decoration: none;
+  transition: color var(--transition-normal), opacity var(--transition-normal);
+}
+
+.link:hover {
+  color: var(--color-primary);
+}
+
+.link-premium {
+  color: var(--color-accent);
+}
+
+.link-premium:hover {
+  color: #b99852;
+}
+
+.icon,
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.icon {
+  width: var(--icon-size-md);
+  height: var(--icon-size-md);
+}
+
+.icon-sm {
+  width: var(--icon-size-sm);
+  height: var(--icon-size-sm);
+}
+
+.icon-lg {
+  width: var(--icon-size-lg);
+  height: var(--icon-size-lg);
+}

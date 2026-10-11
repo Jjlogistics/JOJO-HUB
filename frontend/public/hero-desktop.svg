@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" fill="none">
+  <rect width="800" height="600" fill="#f3f1ed"/>
+  <g filter="drop-shadow(0 24px 48px rgba(15,81,50,0.12))">
+    <ellipse cx="400" cy="580" rx="280" ry="24" fill="#e5e3dc"/>
+  </g>
+  <g transform="translate(140, 120)">
+    <ellipse cx="120" cy="200" rx="100" ry="160" fill="#fff" stroke="#e5e3dc" strokeWidth="1"/>
+    <path d="M60 180 Q120 100 180 180" stroke="#c9a86a" strokeWidth="3" fill="none" opacity="0.3"/>
+    <ellipse cx="120" cy="100" rx="50" ry="60" fill="#ffe8e8"/>
+    <ellipse cx="90" cy="85" rx="20" ry="25" fill="#ffb3b3"/>
+    <ellipse cx="150" cy="85" rx="20" ry="25" fill="#ffb3b3"/>
+    <ellipse cx="120" cy="115" rx="25" ry="15" fill="#ffcccc"/>
+    <path d="M100 125 Q120 135 140 125" stroke="#c62828" strokeWidth="2" fill="none"/>
+    <path d="M105 130 Q120 145 135 130" stroke="#c62828" strokeWidth="1.5" fill="none" opacity="0.7"/>
+    <path d="M120 150 Q120 220 120 300" stroke="#8f7a5a" strokeWidth="4" fill="none" strokeLinecap="round"/>
+    <ellipse cx="120" cy="320" rx="30" ry="12" fill="#8f7a5a" opacity="0.3"/>
+  </g>
+  <g transform="translate(520, 140)">
+    <ellipse cx="60" cy="200" rx="50" ry="70" fill="#fff" stroke="#e5e3dc" strokeWidth="1"/>
+    <ellipse cx="60" cy="150" rx="40" ry="45" fill="#fff" stroke="#e5e3dc" strokeWidth="1"/>
+    <ellipse cx="45" cy="130" rx="12" ry="16" fill="#e5e3dc"/>
+    <ellipse cx="75" cy="130" rx="12" ry="16" fill="#e5e3dc"/>
+    <ellipse cx="60" cy="145" rx="6" ry="4" fill="#8f7a5a"/>
+    <path d="M40 165 Q60 150 80 165" stroke="#8f7a5a" strokeWidth="2" fill="none"/>
+    <path d="M60 185 Q50 220 60 250" stroke="#8f7a5a" strokeWidth="3" fill="none" strokeLinecap="round"/>
+    <path d="M60 185 Q70 220 60 250" stroke="#8f7a5a" strokeWidth="3" fill="none" strokeLinecap="round"/>
+  </g>
+  <g transform="translate(180, 380)">
+    <path d="M0 100 Q0 40 60 40 L140 40 Q200 40 200 100 L200 160 Q200 200 140 200 L60 200 Q0 200 0 160 Z" fill="#fff" stroke="#e5e3dc" strokeWidth="1.5"/>
+    <path d="M60 40 L60 200" stroke="#c9a86a" strokeWidth="2" opacity="0.4"/>
+    <path d="M100 40 L100 200" stroke="#c9a86a" strokeWidth="1.5" opacity="0.3"/>
+    <ellipse cx="100" cy="80" rx="25" ry="12" fill="#c9a86a" opacity="0.15"/>
+    <ellipse cx="100" cy="140" rx="20" ry="10" fill="#8f7a5a" opacity="0.1"/>
+  </g>
+  <g transform="translate(500, 360)">
+    <path d="M0 80 Q0 20 60 20 L120 20 Q180 20 180 80 L180 140 Q180 180 120 180 L60 180 Q0 180 0 140 Z" fill="#fff" stroke="#e5e3dc" strokeWidth="1.5"/>
+    <ellipse cx="90" cy="50" rx="30" ry="20" fill="#c9a86a" opacity="0.15"/>
+    <path d="M60 60 Q90 40 120 60" stroke="#c9a86a" strokeWidth="2" fill="none" opacity="0.5"/>
+    <path d="M60 90 Q90 75 120 90" stroke="#8f7a5a" strokeWidth="1.5" fill="none" opacity="0.4"/>
+    <path d="M150 80 L150 140" stroke="#e5e3dc" strokeWidth="4" strokeLinecap="round"/>
+    <path d="M150 100 L180 100" stroke="#e5e3dc" strokeWidth="4" strokeLinecap="round"/>
+  </g>
+  <g transform="translate(380, 420)">
+    <ellipse cx="60" cy="80" rx="50" ry="35" fill="#fff" stroke="#e5e3dc" strokeWidth="1.5"/>
+    <ellipse cx="60" cy="60" rx="20" ry="18" fill="#fff" stroke="#e5e3dc" strokeWidth="1.5"/>
+    <path d="M40 65 L30 55" stroke="#e5e3dc" strokeWidth="2" strokeLinecap="round"/>
+    <path d="M45 85 L35 80" stroke="#e5e3dc" strokeWidth="2" strokeLinecap="round"/>
+    <ellipse cx="70" cy="55" rx="5" ry="3" fill="#c9a86a" opacity="0.6"/>
+    <path d="M80 50 Q90 40 100 50" stroke="#c9a86a" strokeWidth="2" fill="none" opacity="0.5"/>
+    <path d="M80 65 Q90 55 100 65" stroke="#8f7a5a" strokeWidth="1.5" fill="none" opacity="0.4"/>
+  </g>
+  <g transform="translate(620, 400)">
+    <path d="M0 80 Q0 30 50 30 L100 30 Q150 30 150 80 L150 120 Q150 150 100 150 L50 150 Q0 150 0 120 Z" fill="#fff" stroke="#e5e3dc" strokeWidth="1.5"/>
+    <ellipse cx="75" cy="55" rx="25" ry="15" fill="#0f5132" opacity="0.08"/>
+    <path d="M50 50 Q75 30 100 50" stroke="#0f5132" strokeWidth="2" fill="none" opacity="0.3"/>
+    <path d="M50 70 Q75 55 100 70" stroke="#164a35" strokeWidth="1.5" fill="none" opacity="0.2"/>
+    <path d="M130 80 L130 120" stroke="#e5e3dc" strokeWidth="4" strokeLinecap="round"/>
+    <path d="M130 100 L160 100" stroke="#e5e3dc" strokeWidth="4" strokeLinecap="round"/>
+  </g>
+</svg>

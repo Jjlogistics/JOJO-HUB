@@ -1,0 +1,199 @@
+@import './product-card.css';
+
+.personalized-products {
+  padding: var(--space-12) 0 var(--space-16);
+  background: var(--color-warm-white);
+}
+
+.personalized-products-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-6);
+  margin-bottom: var(--space-10);
+  flex-wrap: wrap;
+}
+
+.personalized-products-header-content {
+  flex: 1;
+  min-width: 280px;
+}
+
+.personalized-products-eyebrow {
+  display: inline-block;
+  padding: var(--space-1) var(--space-3);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  border-radius: var(--radius-pill);
+  margin-bottom: var(--space-3);
+}
+
+.personalized-products-heading {
+  margin: 0 0 var(--space-3);
+  font-size: clamp(1.875rem, 3.5vw, 2.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  font-weight: 700;
+  color: var(--color-primary-deep);
+}
+
+.personalized-products-supporting {
+  margin: 0 0 var(--space-5);
+  font-size: clamp(1rem, 1.8vw, 1.125rem);
+  line-height: 1.65;
+  color: var(--color-text-secondary);
+  max-width: 480px;
+}
+
+.personalized-products-features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.personalized-feature {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: var(--radius-pill);
+}
+
+.personalized-feature svg {
+  flex-shrink: 0;
+}
+
+.personalized-products-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-5);
+  color: var(--color-primary);
+  font-weight: 600;
+  font-size: 0.95rem;
+  text-decoration: none;
+  border-radius: var(--radius-pill);
+  transition: background var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+  flex-shrink: 0;
+  margin-top: var(--space-3);
+}
+
+.personalized-products-cta:hover {
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  transform: translateX(4px);
+}
+
+.personalized-products-cta:focus-visible {
+  outline: 3px solid rgba(15, 81, 50, 0.18);
+  outline-offset: 2px;
+}
+
+.personalized-products-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-4);
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.personalized-products-grid-item {
+  margin: 0;
+}
+
+@media (max-width: 1280px) {
+  .personalized-products-grid {
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--space-4);
+  }
+}
+
+@media (max-width: 1024px) {
+  .personalized-products {
+    padding: var(--space-10) 0 var(--space-12);
+  }
+
+  .personalized-products-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .personalized-products-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+
+  .personalized-products-cta {
+    margin-top: 0;
+  }
+
+  .personalized-products-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .personalized-products {
+    padding: var(--space-8) 0 var(--space-10);
+  }
+
+  .personalized-products-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .personalized-products-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+@media (max-width: 480px) {
+  .personalized-products {
+    padding: var(--space-6) 0 var(--space-8);
+  }
+
+  .personalized-products-heading {
+    font-size: clamp(1.5rem, 4vw, 2rem);
+  }
+
+  .personalized-products-supporting {
+    font-size: 0.9rem;
+  }
+
+  .personalized-products-features {
+    gap: var(--space-2);
+  }
+
+  .personalized-feature {
+    font-size: 0.7rem;
+    padding: var(--space-1) var(--space-2);
+  }
+
+  .personalized-products-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-3);
+  }
+}
+
+@media (max-width: 375px) {
+  .personalized-products {
+    padding: var(--space-5) 0 var(--space-6);
+  }
+
+  .personalized-products-grid {
+    gap: var(--space-2);
+  }
+}

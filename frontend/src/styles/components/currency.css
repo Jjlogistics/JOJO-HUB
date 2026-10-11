@@ -1,0 +1,14 @@
+.currency-notice {
+  margin: 0;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--color-text-secondary);
+  background: var(--color-warning-soft);
+  border-left: 3px solid var(--color-gold);
+  border-radius: var(--radius-sm);
+}
+
+.currency-notice + .currency-notice {
+  margin-top: 0.5rem;
+}
