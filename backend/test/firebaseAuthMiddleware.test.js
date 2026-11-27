@@ -237,6 +237,39 @@ test('Firebase middleware succeeds and establishes isolated Firebase identity co
   assert.equal(Object.hasOwn(mock.req, 'user'), false)
 })
 
+test('Firebase catalog admin access requires both the verified token claim and current Firebase claim', async () => {
+  const mock = createMock()
+  mock.setVerifyResult({
+    uid: 'firebase-user-1',
+    aud: 'jojo-hub-sandbox',
+    iss: 'https://securetoken.google.com/jojo-hub-sandbox',
+    email: 'User@Example.com',
+    email_verified: true,
+    catalogAdmin: true,
+  })
+  mock.setUserRecord({
+    uid: 'firebase-user-1',
+    email: 'User@Example.com',
+    emailVerified: true,
+    disabled: false,
+    customClaims: { catalogAdmin: true },
+  })
+  await invoke(mock)
+  assert.equal(mock.req.firebaseIdentity.catalogAdmin, true)
+
+  const staleClaim = createMock()
+  staleClaim.setVerifyResult({
+    uid: 'firebase-user-1',
+    aud: 'jojo-hub-sandbox',
+    iss: 'https://securetoken.google.com/jojo-hub-sandbox',
+    email: 'User@Example.com',
+    email_verified: true,
+    catalogAdmin: true,
+  })
+  await invoke(staleClaim)
+  assert.equal(staleClaim.req.firebaseIdentity.catalogAdmin, false)
+})
+
 test('Firebase middleware rejects invalid audience and issuer claims', async () => {
   const mock = createMock()
   mock.setVerify(() => {})

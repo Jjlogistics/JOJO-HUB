@@ -1,20 +1,51 @@
 import { MongoClient } from 'mongodb'
+import { TEST_DATABASE_NAME } from './mongoTestConfig.js'
 
 let client = null
 let db = null
+let connectionStartedAt = null
 
 const endedSessions = new WeakSet()
 
-export async function connectDatabase(env) {
+function buildClientOptions(env) {
+  return {
+    serverSelectionTimeoutMS: env.MONGODB_SERVER_SELECTION_TIMEOUT_MS,
+    connectTimeoutMS: env.MONGODB_CONNECT_TIMEOUT_MS,
+    maxPoolSize: env.MONGODB_MAX_POOL_SIZE,
+    minPoolSize: env.MONGODB_MIN_POOL_SIZE,
+    maxIdleTimeMS: env.MONGODB_MAX_IDLE_TIME_MS,
+    socketTimeoutMS: env.MONGODB_SOCKET_TIMEOUT_MS,
+    waitQueueTimeoutMS: env.MONGODB_WAIT_QUEUE_TIMEOUT_MS,
+    retryWrites: true,
+    retryReads: true,
+  }
+}
+
+async function connect(uri, databaseName, env) {
   if (db) return db
-  client = new MongoClient(env.MONGODB_URI, {
-    serverSelectionTimeoutMS: 10000,
-    connectTimeoutMS: 10000,
-  })
+  client = new MongoClient(uri, buildClientOptions(env))
   await client.connect()
-  db = client.db(env.MONGODB_DATABASE)
+  db = client.db(databaseName)
+  connectionStartedAt = Date.now()
   await db.command({ ping: 1 })
   return db
+}
+
+export async function connectDatabase(env) {
+  return connect(env.MONGODB_URI, env.MONGODB_DATABASE, env)
+}
+
+export async function connectTestDatabase(env) {
+  if (typeof env?.MONGODB_URI_TEST !== 'string' || !env.MONGODB_URI_TEST.trim()) {
+    throw new Error('MONGODB_URI_TEST is required to connect the sandbox database.')
+  }
+  if (env.MONGODB_DATABASE_TEST !== TEST_DATABASE_NAME) {
+    throw new Error(`MONGODB_DATABASE_TEST must be ${TEST_DATABASE_NAME}.`)
+  }
+  if (db && db.databaseName !== TEST_DATABASE_NAME) {
+    throw new Error('The shared database is already connected to a non-test database.')
+  }
+  return connect(env.MONGODB_URI_TEST, env.MONGODB_DATABASE_TEST, env)
 }
 
 export function getDatabase() {
@@ -22,16 +53,21 @@ export function getDatabase() {
   return db
 }
 
+export function isDatabaseConnected() {
+  return db !== null
+}
+
+export function getConnectionStartedAt() {
+  return connectionStartedAt
+}
+
 export async function closeDatabase() {
   if (client) {
     await client.close()
     client = null
     db = null
+    connectionStartedAt = null
   }
-}
-
-export function isDatabaseConnected() {
-  return db !== null
 }
 
 export function startSession() {
@@ -50,6 +86,36 @@ export function endSession(session) {
 export function isSessionEnded(session) {
   if (!session) return true
   return endedSessions.has(session)
+}
+
+export async function pingDatabase() {
+  if (!client) throw new Error('Database not connected')
+  await db.command({ ping: 1 })
+  return true
+}
+
+const envDefaultMaxPoolSize = 10
+const envDefaultMinPoolSize = 0
+const envDefaultMaxIdleTimeMS = 30000
+const envDefaultSocketTimeoutMS = 45000
+const envDefaultServerSelectionTimeoutMS = 10000
+const envDefaultConnectTimeoutMS = 10000
+const envDefaultWaitQueueTimeoutMS = 5000
+
+export function getConnectionPoolStats() {
+  return {
+    maxPoolSize: envDefaultMaxPoolSize,
+    minPoolSize: envDefaultMinPoolSize,
+    maxIdleTimeMS: envDefaultMaxIdleTimeMS,
+    socketTimeoutMS: envDefaultSocketTimeoutMS,
+    serverSelectionTimeoutMS: envDefaultServerSelectionTimeoutMS,
+    connectTimeoutMS: envDefaultConnectTimeoutMS,
+    waitQueueTimeoutMS: envDefaultWaitQueueTimeoutMS,
+    retryWrites: true,
+    retryReads: true,
+    connected: client !== null,
+    connectionStartedAt,
+  }
 }
 
 export async function withTransaction(callback, options = {}) {

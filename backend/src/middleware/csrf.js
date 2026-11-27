@@ -77,10 +77,17 @@ export function csrfMiddleware(req, res, next) {
   // All other state-changing endpoints require valid CSRF token.
   const cookieToken = req.cookies?.csrfToken
   const headerToken = req.headers['x-csrf-token']
-  if (!cookieToken || !headerToken || cookieToken !== headerToken) {
+  if (!cookieToken || !headerToken || !csrfTokensEqual(cookieToken, headerToken)) {
     return res.status(403).json({ error: 'Invalid CSRF token.' })
   }
   next()
+}
+
+function csrfTokensEqual(a, b) {
+  const bufA = Buffer.from(a)
+  const bufB = Buffer.from(b)
+  if (bufA.length !== bufB.length) return false
+  return crypto.timingSafeEqual(bufA, bufB)
 }
 
 export function issueCsrfToken(req, res) {

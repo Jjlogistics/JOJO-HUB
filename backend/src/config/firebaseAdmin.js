@@ -1,4 +1,20 @@
-import admin from 'firebase-admin'
+import {
+  applicationDefault,
+  getApp,
+  getApps,
+  initializeApp,
+} from 'firebase-admin/app'
+import { getAuth } from 'firebase-admin/auth'
+
+const admin = {
+  get apps() {
+    return getApps()
+  },
+  app: getApp,
+  auth: getAuth,
+  initializeApp,
+  credential: { applicationDefault },
+}
 
 export const FIREBASE_ADMIN_APP_NAME = 'jojo-hub-express'
 export const PERMITTED_NON_PRODUCTION_PROJECT_IDS = Object.freeze([
@@ -45,21 +61,30 @@ export function resolveFirebaseAdminConfig(env = process.env) {
   }
 
   if (emulatorEnabled) {
+    if (env.NODE_ENV === 'production') {
+      throw new FirebaseAdminConfigurationError(
+        'Firebase emulator mode is not permitted in production.',
+        'FIREBASE_EMULATOR_PRODUCTION_FORBIDDEN',
+      )
+    }
     if (projectId !== 'demo-jojo-hub-catalog-rules') {
       throw new FirebaseAdminConfigurationError(
         'Emulator mode requires the approved emulator project ID.',
         'FIREBASE_EMULATOR_PROJECT_INVALID',
       )
     }
-    const emulatorHost = typeof env.FIREBASE_AUTH_EMULATOR_HOST === 'string'
+    const configuredEmulatorHost = typeof env.FIREBASE_AUTH_EMULATOR_HOST === 'string'
       ? env.FIREBASE_AUTH_EMULATOR_HOST.trim()
       : ''
-    if (!/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(emulatorHost)) {
+    const emulatorHostMatch = /^(?:https?:\/\/)?(localhost|127\.0\.0\.1)(?::(\d+))?$/i
+      .exec(configuredEmulatorHost)
+    if (!emulatorHostMatch) {
       throw new FirebaseAdminConfigurationError(
         'A local Firebase Auth emulator host is required in emulator mode.',
         'FIREBASE_EMULATOR_HOST_INVALID',
       )
     }
+    const emulatorHost = `${emulatorHostMatch[1].toLowerCase()}:${emulatorHostMatch[2] || '9099'}`
     return { emulatorEnabled: true, projectId, emulatorHost }
   }
 
@@ -83,24 +108,42 @@ export function initializeFirebaseAdmin({
   env = process.env,
   firebaseAdmin = admin,
 } = {}) {
-  if (initializedAdmin) {
-    return { admin: initializedAdmin, projectId: initializedProjectId }
-  }
-  if (initializationError) {
-    throw initializationError
-  }
-
   try {
     const config = resolveFirebaseAdminConfig(env)
+    if (initializedAdmin) {
+      if (initializedProjectId !== config.projectId) {
+        throw new FirebaseAdminConfigurationError(
+          'Firebase Admin is already initialized for a different project.',
+          'FIREBASE_ADMIN_PROJECT_MISMATCH',
+        )
+      }
+      return { admin: initializedAdmin, projectId: initializedProjectId }
+    }
+    if (initializationError) {
+      throw initializationError
+    }
+
     let app
 
     if (config.emulatorEnabled) {
       process.env.FIREBASE_AUTH_EMULATOR_HOST = config.emulatorHost
       const existing = firebaseAdmin.apps.find((candidate) => candidate?.name === FIREBASE_ADMIN_APP_NAME)
+      if (existing && existing.options?.projectId !== config.projectId) {
+        throw new FirebaseAdminConfigurationError(
+          'Existing Firebase Admin app targets a different project.',
+          'FIREBASE_ADMIN_PROJECT_MISMATCH',
+        )
+      }
       app = existing || firebaseAdmin.initializeApp({ projectId: config.projectId }, FIREBASE_ADMIN_APP_NAME)
     } else {
       const credential = firebaseAdmin.credential.applicationDefault()
       const existing = firebaseAdmin.apps.find((candidate) => candidate?.name === FIREBASE_ADMIN_APP_NAME)
+      if (existing && existing.options?.projectId !== config.projectId) {
+        throw new FirebaseAdminConfigurationError(
+          'Existing Firebase Admin app targets a different project.',
+          'FIREBASE_ADMIN_PROJECT_MISMATCH',
+        )
+      }
       app = existing || firebaseAdmin.initializeApp({
         credential,
         projectId: config.projectId,

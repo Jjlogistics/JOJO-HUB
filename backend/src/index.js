@@ -4,14 +4,42 @@ import { fileURLToPath } from 'node:url'
 import cors from 'cors'
 import helmet from 'helmet'
 import { loadEnv } from './config/env.js'
-import { connectDatabase, closeDatabase, getDatabase } from './config/db.js'
+import { connectDatabase, closeDatabase, getDatabase, isDatabaseConnected } from './config/db.js'
 import cookieParser from 'cookie-parser'
 import { AuthService } from './services/authService.js'
 import { csrfMiddleware, issueCsrfToken } from './middleware/csrf.js'
 import healthRoutes from './routes/healthRoutes.js'
 import { createAuthRoutes } from './routes/authRoutes.js'
+import { createCatalogRoutes } from './routes/catalogRoutes.js'
+import { createAdminCatalogRoutes } from './routes/adminCatalogRoutes.js'
+import { createAdminAuthRoutes } from './routes/adminAuthRoutes.js'
+import { createAdminUsersRoutes } from './routes/adminUsersRoutes.js'
+import { createAdminCategoriesRoutes } from './routes/adminCategoriesRoutes.js'
+import { createAdminCustomersRoutes } from './routes/adminCustomersRoutes.js'
+import { createAdminOrdersRoutes } from './routes/adminOrdersRoutes.js'
+import { createAdminPromotionsRoutes } from './routes/adminPromotionsRoutes.js'
+import { createAdminSettingsRoutes } from './routes/adminSettingsRoutes.js'
+import { createAdminActivityRoutes } from './routes/adminActivityRoutes.js'
+import { createAdminAnalyticsRoutes } from './routes/adminAnalyticsRoutes.js'
+import { createAdminInventoryRoutes } from './routes/adminInventoryRoutes.js'
+import { createOrderExpiryService } from './services/orderExpiryService.js'
+import { createPaymentReconciliationService } from './services/paymentReconciliationService.js'
+import { createAdminOrderExpiryRoutes } from './routes/adminOrderExpiryRoutes.js'
+import { createAdminPaymentReconciliationRoutes } from './routes/adminPaymentReconciliationRoutes.js'
+import { createAdminTransactionReconciliationRoutes } from './routes/adminTransactionReconciliationRoutes.js'
+import { createCustomerProfileRoutes } from './routes/customerProfileRoutes.js'
+import { createCustomerOrderRoutes } from './routes/customerOrderRoutes.js'
+import { createCartRoutes } from './routes/cartRoutes.js'
+import { createTicketRoutes } from './routes/ticketRoutes.js'
+import { createAdminTicketRoutes } from './routes/adminTicketRoutes.js'
+import { createAdminSupplierRoutes } from './routes/adminSupplierRoutes.js'
+import { createAdminRefundRoutes } from './routes/adminRefundRoutes.js'
+import { createAdminDisputeRoutes } from './routes/adminDisputeRoutes.js'
+import { createCustomerRefundRoutes } from './routes/customerRefundRoutes.js'
+import { createCustomerDisputeRoutes } from './routes/customerDisputeRoutes.js'
 import rateLimit from 'express-rate-limit'
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js'
+import { createAdminAuthMiddleware } from './middleware/rbacMiddleware.js'
 
 const env = loadEnv()
 
@@ -54,12 +82,127 @@ class TestRateLimitStore {
   }
 }
 
-const testRateLimitStore = new TestRateLimitStore()
+// Track every rate-limit store so the full set can be reset between test runs
+// for isolation. Rate limiting remains enabled; only per-test hit counts clear.
+const rateLimitStores = []
+function createRateLimitStore() {
+  const store = new TestRateLimitStore()
+  rateLimitStores.push(store)
+  return store
+}
+
+const authRateLimitStore = createRateLimitStore()
+const refreshRateLimitStore = createRateLimitStore()
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 20,
-  store: testRateLimitStore,
+  store: authRateLimitStore,
 })
+// Automatic session refreshes are legitimate and more frequent than interactive
+// logins, so this limiter is deliberately more lenient while still bounding abuse.
+const refreshLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  store: refreshRateLimitStore,
+})
+// Admin routes are permission-gated; rate limiting is defense-in-depth against
+// enumeration and brute-force on protected admin endpoints. Each admin area gets
+// its own limiter so a high-volume read endpoint (analytics) cannot exhaust the
+// budget of a sensitive write endpoint (settings, orders).
+const adminAuthLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  store: createRateLimitStore(),
+})
+const adminOrdersLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore(),
+})
+const adminInventoryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore(),
+})
+const adminSettingsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  store: createRateLimitStore(),
+})
+const adminCatalogLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  store: createRateLimitStore(),
+})
+const adminUsersLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  store: createRateLimitStore(),
+})
+const adminCategoriesLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  store: createRateLimitStore(),
+})
+const adminCustomersLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  store: createRateLimitStore(),
+})
+const adminPromotionsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  store: createRateLimitStore(),
+})
+const adminActivityLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  store: createRateLimitStore(),
+})
+const adminAnalyticsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  store: createRateLimitStore(),
+})
+const adminSupportLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore(),
+})
+const adminSuppliersLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore(),
+})
+const adminOrderExpiryLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  store: createRateLimitStore(),
+})
+const adminPaymentReconciliationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  store: createRateLimitStore(),
+})
+const adminPaymentTransactionsLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 120,
+  store: createRateLimitStore(),
+})
+const adminRefundLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore(),
+})
+const adminDisputeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore(),
+})
+
+// Admin order-expiry and payment-reconciliation mutating endpoints require
+// administrator authentication in addition to the per-route rate limiter.
+const adminAuth = createAdminAuthMiddleware(env.JWT_SECRET)
 
 app.use(helmet())
 app.use(cors({
@@ -75,39 +218,252 @@ app.get('/api/csrf-token', issueCsrfToken)
 
 export { app, env }
 
+function removeMountedHandler(handler) {
+  const stack = app._router?.stack
+  if (!Array.isArray(stack)) return
+  const index = stack.findIndex((layer) => layer.handle === handler)
+  if (index >= 0) stack.splice(index, 1)
+}
+
+function dbRequiredMiddleware(req, res, next) {
+  if (!isDatabaseConnected()) {
+    return res.status(503).json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'The service database is unavailable.' },
+    })
+  }
+  next()
+}
+
 export async function start(port) {
+  if (app._hasErrorHandlers) {
+    removeMountedHandler(notFoundHandler)
+    removeMountedHandler(errorHandler)
+    app._hasErrorHandlers = false
+  }
+  if (typeof app._catalogRouter !== 'undefined') {
+    removeMountedHandler(app._catalogRouter)
+    app._catalogRouter = undefined
+  }
+  if (typeof app._adminCatalogRouter !== 'undefined') {
+    removeMountedHandler(app._adminCatalogRouter)
+    app._adminCatalogRouter = undefined
+  }
+  if (typeof app._customerProfileRouter !== 'undefined') {
+    removeMountedHandler(app._customerProfileRouter)
+    app._customerProfileRouter = undefined
+  }
+  if (typeof app._customerOrderRouter !== 'undefined') {
+    removeMountedHandler(app._customerOrderRouter)
+    app._customerOrderRouter = undefined
+  }
+  if (typeof app._cartRouter !== 'undefined') {
+    removeMountedHandler(app._cartRouter)
+    app._cartRouter = undefined
+  }
+  if (typeof app._authRouter !== 'undefined') {
+    removeMountedHandler(app._authRouter)
+    app._authRouter = undefined
+  }
+  if (typeof app._adminAuthRouter !== 'undefined') {
+    removeMountedHandler(app._adminAuthRouter)
+    app._adminAuthRouter = undefined
+  }
+  if (typeof app._adminUsersRouter !== 'undefined') {
+    removeMountedHandler(app._adminUsersRouter)
+    app._adminUsersRouter = undefined
+  }
+  if (typeof app._adminCategoriesRouter !== 'undefined') {
+    removeMountedHandler(app._adminCategoriesRouter)
+    app._adminCategoriesRouter = undefined
+  }
+  if (typeof app._adminCustomersRouter !== 'undefined') {
+    removeMountedHandler(app._adminCustomersRouter)
+    app._adminCustomersRouter = undefined
+  }
+  if (typeof app._adminOrdersRouter !== 'undefined') {
+    removeMountedHandler(app._adminOrdersRouter)
+    app._adminOrdersRouter = undefined
+  }
+  if (typeof app._adminPromotionsRouter !== 'undefined') {
+    removeMountedHandler(app._adminPromotionsRouter)
+    app._adminPromotionsRouter = undefined
+  }
+  if (typeof app._adminSettingsRouter !== 'undefined') {
+    removeMountedHandler(app._adminSettingsRouter)
+    app._adminSettingsRouter = undefined
+  }
+  if (typeof app._adminActivityRouter !== 'undefined') {
+    removeMountedHandler(app._adminActivityRouter)
+    app._adminActivityRouter = undefined
+  }
+  if (typeof app._adminInventoryRouter !== 'undefined') {
+    removeMountedHandler(app._adminInventoryRouter)
+    app._adminInventoryRouter = undefined
+  }
+  if (typeof app._adminAnalyticsRouter !== 'undefined') {
+    removeMountedHandler(app._adminAnalyticsRouter)
+    app._adminAnalyticsRouter = undefined
+  }
+  if (typeof app._ticketRouter !== 'undefined') {
+    removeMountedHandler(app._ticketRouter)
+    app._ticketRouter = undefined
+  }
+  if (typeof app._adminTicketRouter !== 'undefined') {
+    removeMountedHandler(app._adminTicketRouter)
+    app._adminTicketRouter = undefined
+  }
+  if (typeof app._adminSuppliersRouter !== 'undefined') {
+    removeMountedHandler(app._adminSuppliersRouter)
+    app._adminSuppliersRouter = undefined
+  }
+  if (typeof app._customerRefundRouter !== 'undefined') {
+    removeMountedHandler(app._customerRefundRouter)
+    app._customerRefundRouter = undefined
+  }
+  if (typeof app._customerDisputeRouter !== 'undefined') {
+    removeMountedHandler(app._customerDisputeRouter)
+    app._customerDisputeRouter = undefined
+  }
+  if (typeof app._adminRefundRouter !== 'undefined') {
+    removeMountedHandler(app._adminRefundRouter)
+    app._adminRefundRouter = undefined
+  }
+  if (typeof app._adminDisputeRouter !== 'undefined') {
+    removeMountedHandler(app._adminDisputeRouter)
+    app._adminDisputeRouter = undefined
+  }
+  if (typeof app._adminTransactionReconciliationRouter !== 'undefined') {
+    removeMountedHandler(app._adminTransactionReconciliationRouter)
+    app._adminTransactionReconciliationRouter = undefined
+  }
   try {
-    if (typeof app._authRouter !== 'undefined') {
-      try {
-        const stack = app._router?.stack || []
-        const idx = stack.findIndex((r) => r === app._authRouter)
-        if (idx >= 0) stack.splice(idx, 1)
-      } catch {}
-      app._authRouter = undefined
-    }
     await connectDatabase(env)
-    // Fully reset the rate limiter store between test runs for isolation.
+    // Fully reset the rate limiter stores between test runs for isolation.
     // Rate limiting remains enabled; only the per-test hit counts are cleared.
-    await testRateLimitStore.resetAll()
-    const authService = new AuthService(getDatabase(), env.JWT_SECRET, env.JWT_REFRESH_SECRET)
-    const authRouter = createAuthRoutes(authService, env.JWT_SECRET, authLimiter)
+    await Promise.all(rateLimitStores.map((store) => store.resetAll()))
+    const db = getDatabase()
+    const authService = new AuthService(db, env.JWT_SECRET, env.JWT_REFRESH_SECRET)
+    const authRouter = createAuthRoutes(authService, env.JWT_SECRET, authLimiter, refreshLimiter)
     app._authRouter = authRouter
-    app.use('/api/auth', authRouter)
-    if (!app._hasErrorHandlers) {
-      app.use(notFoundHandler)
-      app.use(errorHandler)
-      app._hasErrorHandlers = true
-    }
+    app.use('/api/auth', dbRequiredMiddleware, authRouter)
+    const catalogRouter = createCatalogRoutes(db)
+    const adminCatalogRouter = createAdminCatalogRoutes(db)
+    const customerProfileRouter = createCustomerProfileRoutes(db)
+    const customerOrderRouter = createCustomerOrderRoutes(db)
+    const cartRouter = createCartRoutes(db)
+    const activityLogService = new (await import('./services/activityLogService.js')).ActivityLogService(db)
+    const adminAuthRouter = createAdminAuthRoutes(db, {
+      jwtSecret: env.JWT_SECRET,
+      jwtRefreshSecret: env.JWT_REFRESH_SECRET,
+      activityLogService,
+    })
+    const adminUsersRouter = createAdminUsersRoutes(db, { activityLogService })
+    const adminCategoriesRouter = createAdminCategoriesRoutes(db, { activityLogService })
+    const adminCustomersRouter = createAdminCustomersRoutes(db, { activityLogService })
+    const adminOrdersRouter = createAdminOrdersRoutes(db, {
+      activityLogService,
+      userRepository: new (await import('./repositories/userRepository.js')).UserRepository(db),
+      paymentRepository: new (await import('./repositories/paymentRepository.js')).PaymentRepository(db),
+      refundRepository: new (await import('./repositories/refundRepository.js')).RefundRepository(db),
+      disputeRepository: new (await import('./repositories/disputeRepository.js')).DisputeRepository(db),
+      supplierProductRepository: new (await import('./repositories/supplierProductRepository.js')).SupplierProductRepository(db),
+    })
+    const adminPromotionsRouter = createAdminPromotionsRoutes(db, { activityLogService })
+    const adminSettingsRouter = createAdminSettingsRoutes(db, { activityLogService })
+    const adminActivityRouter = createAdminActivityRoutes(db, { activityLogService })
+    const adminInventoryRouter = createAdminInventoryRoutes(db, { activityLogService })
+    const orderExpiryService = createOrderExpiryService({ orderRepository: new (await import('./repositories/orderRepository.js')).OrderRepository(db) })
+    const adminOrderExpiryRouter = createAdminOrderExpiryRoutes(orderExpiryService, { adminAuth, rateLimiter: adminOrderExpiryLimiter })
+    const paymentReconciliationService = createPaymentReconciliationService({ orderRepository: new (await import('./repositories/orderRepository.js')).OrderRepository(db) })
+    const adminPaymentReconciliationRouter = createAdminPaymentReconciliationRoutes(paymentReconciliationService, { adminAuth, rateLimiter: adminPaymentReconciliationLimiter })
+    const adminAnalyticsRouter = createAdminAnalyticsRoutes(db, { activityLogService })
+    const ticketRouter = createTicketRoutes(db)
+    const adminTicketRouter = createAdminTicketRoutes(db, { activityLogService })
+    const adminSuppliersRouter = createAdminSupplierRoutes(db, {
+      activityLogService,
+      supplierProductRepository: new (await import('./repositories/supplierProductRepository.js')).SupplierProductRepository(db),
+    })
+    const customerRefundRouter = createCustomerRefundRoutes(db)
+    const customerDisputeRouter = createCustomerDisputeRoutes(db)
+    const adminRefundRouter = createAdminRefundRoutes(db, { activityLogService })
+    const adminDisputeRouter = createAdminDisputeRoutes(db)
+    const adminTransactionReconciliationRouter = createAdminTransactionReconciliationRoutes(db, { activityLogService })
+    app._catalogRouter = catalogRouter
+    app._adminCatalogRouter = adminCatalogRouter
+    app._customerProfileRouter = customerProfileRouter
+    app._customerOrderRouter = customerOrderRouter
+    app._cartRouter = cartRouter
+    app._adminAuthRouter = adminAuthRouter
+    app._adminUsersRouter = adminUsersRouter
+    app._adminCategoriesRouter = adminCategoriesRouter
+    app._adminCustomersRouter = adminCustomersRouter
+    app._adminOrdersRouter = adminOrdersRouter
+    app._adminPromotionsRouter = adminPromotionsRouter
+    app._adminSettingsRouter = adminSettingsRouter
+    app._adminActivityRouter = adminActivityRouter
+    app._adminInventoryRouter = adminInventoryRouter
+    app._adminAnalyticsRouter = adminAnalyticsRouter
+    app._ticketRouter = ticketRouter
+    app._adminTicketRouter = adminTicketRouter
+    app._adminSuppliersRouter = adminSuppliersRouter
+    app._customerRefundRouter = customerRefundRouter
+    app._customerDisputeRouter = customerDisputeRouter
+    app._adminRefundRouter = adminRefundRouter
+    app._adminDisputeRouter = adminDisputeRouter
+    app._adminTransactionReconciliationRouter = adminTransactionReconciliationRouter
+    app.use('/api/catalog', dbRequiredMiddleware, catalogRouter)
+    app.use('/api/admin/catalog', adminCatalogLimiter, dbRequiredMiddleware, adminCatalogRouter)
+    app.use('/api/customer', dbRequiredMiddleware, customerProfileRouter)
+    app.use('/api/customer', dbRequiredMiddleware, customerOrderRouter)
+    app.use('/api/customer', dbRequiredMiddleware, ticketRouter)
+    app.use('/api/cart', dbRequiredMiddleware, cartRouter)
+    app.use('/api/admin/auth', adminAuthLimiter, dbRequiredMiddleware, adminAuthRouter)
+    app.use('/api/admin/users', adminUsersLimiter, dbRequiredMiddleware, adminUsersRouter)
+    app.use('/api/admin/categories', adminCategoriesLimiter, dbRequiredMiddleware, adminCategoriesRouter)
+    app.use('/api/admin/customers', adminCustomersLimiter, dbRequiredMiddleware, adminCustomersRouter)
+    app.use('/api/admin/orders', adminOrdersLimiter, dbRequiredMiddleware, adminOrdersRouter)
+    app.use('/api/admin/promotions', adminPromotionsLimiter, dbRequiredMiddleware, adminPromotionsRouter)
+    app.use('/api/admin/settings', adminSettingsLimiter, dbRequiredMiddleware, adminSettingsRouter)
+    app.use('/api/admin/activity', adminActivityLimiter, dbRequiredMiddleware, adminActivityRouter)
+    app.use('/api/admin/inventory', adminInventoryLimiter, dbRequiredMiddleware, adminInventoryRouter)
+    app.use('/api/admin/order-expiry', adminOrderExpiryLimiter, dbRequiredMiddleware, adminOrderExpiryRouter)
+    app.use('/api/admin/payment-reconciliation', adminPaymentReconciliationLimiter, dbRequiredMiddleware, adminPaymentReconciliationRouter)
+    app.use('/api/admin/analytics', adminAnalyticsLimiter, dbRequiredMiddleware, adminAnalyticsRouter)
+    app.use('/api/admin/support', adminSupportLimiter, dbRequiredMiddleware, adminTicketRouter)
+    app.use('/api/admin/suppliers', adminSuppliersLimiter, dbRequiredMiddleware, adminSuppliersRouter)
+    app.use('/api/customer/refunds', dbRequiredMiddleware, customerRefundRouter)
+    app.use('/api/customer/disputes', dbRequiredMiddleware, customerDisputeRouter)
+    app.use('/api/admin/refunds', adminRefundLimiter, dbRequiredMiddleware, adminRefundRouter)
+    app.use('/api/admin/disputes', adminDisputeLimiter, dbRequiredMiddleware, adminDisputeRouter)
+    app.use('/api/admin/payment-transactions', adminPaymentTransactionsLimiter, dbRequiredMiddleware, adminTransactionReconciliationRouter)
   } catch (error) {
-    console.error('Database connection failed', { message: error?.message })
+    console.error('Database connection failed', {
+      name: error?.name || 'Error',
+      code: error?.code || 'DATABASE_CONNECTION_FAILED',
+    })
+  }
+  if (!app._hasErrorHandlers) {
+    app.use(notFoundHandler)
+    app.use(errorHandler)
+    app._hasErrorHandlers = true
   }
   const listenPort = (port !== undefined && port !== null) ? port : env.PORT
   const server = app.listen(listenPort, () => {
     console.log(`JOJO HUB backend listening on port ${listenPort}`)
   })
+  // Bound how long a single connection can stay open. These protect a
+  // persistent host from slow/idle connections without altering API
+  // behaviour for well-behaved clients. keepAliveTimeout must stay below the
+  // host's idle timeout (e.g. load balancer) to avoid reusing closed sockets.
+  server.keepAliveTimeout = 61_000
+  server.headersTimeout = 65_000
+  server.requestTimeout = 120_000
   process.removeAllListeners('SIGINT')
   process.removeAllListeners('SIGTERM')
+  let shuttingDown = false
   const shutdown = async () => {
+    if (shuttingDown) return
+    shuttingDown = true
     try { server.close() } catch {}
     try { await closeDatabase() } catch {}
   }
@@ -119,7 +475,10 @@ export async function start(port) {
 
 if (fileURLToPath(import.meta.url) === path.resolve(process.argv[1] || '')) {
   start().catch((error) => {
-    console.error('Failed to start backend', { message: error?.message })
+    console.error('Failed to start backend', {
+      name: error?.name || 'Error',
+      code: error?.code || 'STARTUP_FAILED',
+    })
     process.exit(1)
   })
 }

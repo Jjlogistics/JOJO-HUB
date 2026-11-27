@@ -60,14 +60,7 @@ export function normalizeEmail(value) {
     return resultError('EMAIL_INVALID', 'Email has an invalid format.')
   }
 
-  let syntaxValid = false
-  if (!hasInternationalCharacters(email)) {
-    syntaxValid = isEmailSyntax(email)
-  } else {
-    syntaxValid = isEmailSyntax(email)
-  }
-
-  if (!syntaxValid) {
+  if (!isEmailSyntax(email)) {
     return resultError('EMAIL_INVALID', 'Email has an invalid format.')
   }
 
@@ -75,6 +68,7 @@ export function normalizeEmail(value) {
     valid: true,
     email,
     emailNormalized: email.toLowerCase(),
+    isInternational: hasInternationalCharacters(email),
   }
 }
 

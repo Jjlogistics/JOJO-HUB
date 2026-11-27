@@ -4,6 +4,13 @@ import { z } from 'zod'
 const envSchema = z.object({
   MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
   MONGODB_DATABASE: z.string().min(1).default('jojohub'),
+  MONGODB_MAX_POOL_SIZE: z.coerce.number().int().positive().max(1000).default(10),
+  MONGODB_MIN_POOL_SIZE: z.coerce.number().int().nonnegative().max(1000).default(0),
+  MONGODB_MAX_IDLE_TIME_MS: z.coerce.number().int().positive().default(30000),
+  MONGODB_SOCKET_TIMEOUT_MS: z.coerce.number().int().positive().default(45000),
+  MONGODB_SERVER_SELECTION_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  MONGODB_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(10000),
+  MONGODB_WAIT_QUEUE_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
   CORS_ORIGIN: z.string().optional(),

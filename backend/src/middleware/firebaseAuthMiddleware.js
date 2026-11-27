@@ -13,7 +13,6 @@ function matchesAudience(audience, projectId) {
 function classifyVerificationError(error) {
   const code = error?.code || ''
   const message = error?.message || ''
-
   if (code.includes('revoked') || message.includes('revoked') || message.includes('REVOKED_CLAIM')) {
     return { status: 401, code: 'FIREBASE_TOKEN_REVOKED', message: 'Firebase authentication has been revoked.' }
   }
@@ -28,7 +27,7 @@ export function createFirebaseAuthMiddleware({
   normalize = normalizeEmail,
 } = {}) {
   return async function firebaseAuthMiddleware(req, res, next) {
-  if (req.auth || req.firebaseIdentity || req.user) {
+    if (req.auth || req.firebaseIdentity || req.user) {
       return authError(res, 409, 'AUTHENTICATION_CONTEXT_EXISTS', 'An authentication identity is already established.')
     }
 
@@ -36,16 +35,11 @@ export function createFirebaseAuthMiddleware({
     if (typeof authorization !== 'string') {
       return authError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
     }
-
-    const match = /^Bearer ([^\s]+)$/.exec(authorization)
+    const match = /^Bearer\s+(\S+)$/i.exec(authorization)
     if (!match) {
       return authError(res, 401, 'AUTH_HEADER_MALFORMED', 'Malformed Firebase bearer authentication header.')
     }
-
     const token = match[1]
-    if (!token) {
-      return authError(res, 401, 'AUTHENTICATION_REQUIRED', 'Firebase bearer token is empty.')
-    }
 
     let firebaseAdminResult
     try {
@@ -53,7 +47,6 @@ export function createFirebaseAuthMiddleware({
     } catch {
       return authError(res, 503, 'FIREBASE_ADMIN_UNAVAILABLE', 'Firebase authentication is unavailable.')
     }
-
     const { admin, projectId } = firebaseAdminResult
     if (!admin?.auth) {
       return authError(res, 503, 'FIREBASE_ADMIN_UNAVAILABLE', 'Firebase authentication is unavailable.')
@@ -68,13 +61,11 @@ export function createFirebaseAuthMiddleware({
 
     let decoded
     try {
-      const auth = app ? admin.auth(app) : admin.auth()
-      decoded = await auth.verifyIdToken(token, true)
+      decoded = await admin.auth(app).verifyIdToken(token, true)
     } catch (error) {
       const classified = classifyVerificationError(error)
       return authError(res, classified.status, classified.code, classified.message)
     }
-
     if (typeof decoded.uid !== 'string' || !decoded.uid.trim()) {
       return authError(res, 401, 'FIREBASE_UID_MISSING', 'Firebase identity is missing a UID.')
     }
@@ -98,8 +89,7 @@ export function createFirebaseAuthMiddleware({
 
     let userRecord
     try {
-      const auth = app ? admin.auth(app) : admin.auth()
-      userRecord = await auth.getUser(decoded.uid)
+      userRecord = await admin.auth(app).getUser(decoded.uid)
     } catch (error) {
       const code = error?.code || ''
       if (code.includes('auth/user-not-found')) {
@@ -107,7 +97,6 @@ export function createFirebaseAuthMiddleware({
       }
       return authError(res, 503, 'FIREBASE_ADMIN_UNAVAILABLE', 'Firebase user verification is unavailable.')
     }
-
     if (userRecord.disabled) {
       return authError(res, 403, 'FIREBASE_USER_DISABLED', 'Firebase user is disabled.')
     }
@@ -117,7 +106,6 @@ export function createFirebaseAuthMiddleware({
     if (userRecord.emailVerified !== true) {
       return authError(res, 403, 'FIREBASE_EMAIL_UNVERIFIED', 'Firebase email must be verified.')
     }
-
     const normalizedCurrentEmail = normalize(userRecord.email)
     if (!normalizedCurrentEmail.valid) {
       return authError(res, 401, 'FIREBASE_EMAIL_INVALID', 'Firebase current email address is invalid.')
@@ -126,16 +114,37 @@ export function createFirebaseAuthMiddleware({
       return authError(res, 401, 'FIREBASE_EMAIL_MISMATCH', 'Firebase email claims are stale or inconsistent.')
     }
 
-    req.auth = {
-      type: 'firebase',
-      subjectId: decoded.uid,
+    req.auth = { type: 'firebase', subjectId: decoded.uid }
+    req.firebaseUserRecord = {
+      uid: userRecord.uid,
+      email: userRecord.email,
+      emailVerified: userRecord.emailVerified === true,
+      disabled: userRecord.disabled === true,
+      displayName: typeof userRecord.displayName === 'string' ? userRecord.displayName : null,
+      providerData: Array.isArray(userRecord.providerData)
+        ? userRecord.providerData.map((entry) => ({
+          providerId: entry?.providerId || null,
+          email: typeof entry?.email === 'string' ? entry.email : null,
+        })).filter((entry) => entry.providerId)
+        : [],
     }
     req.firebaseIdentity = {
       uid: decoded.uid,
       email: normalizedTokenEmail.email,
       emailNormalized: normalizedTokenEmail.emailNormalized,
       emailVerified: true,
+      catalogAdmin: decoded.catalogAdmin === true &&
+        userRecord.customClaims?.catalogAdmin === true,
     }
     next()
   }
+}
+
+export function requireFirebaseCatalogAdmin(req, res, next) {
+  if (req.firebaseIdentity?.catalogAdmin !== true) {
+    return res.status(403).json({
+      error: { code: 'CATALOG_ADMIN_REQUIRED', message: 'Catalog administrator access is required.' },
+    })
+  }
+  return next()
 }

@@ -3,6 +3,13 @@ import { hashPassword, verifyPassword, signAccessToken, signRefreshToken, verify
 import { getDatabase } from '../config/db.js'
 import { ObjectId } from 'mongodb'
 import { normalizeEmail } from '../utils/emailIdentity.js'
+import {
+  validateRegisterInput,
+  validateLoginInput,
+  validateProfileUpdate,
+  validatePasswordChange,
+  validatePassword,
+} from '../utils/authValidation.js'
 
 export class AuthService {
   constructor(db, jwtSecret, jwtRefreshSecret) {
@@ -20,17 +27,20 @@ export class AuthService {
     }
   }
 
-  async register({ email, password, name }) {
+  async register(input) {
+    const { email, password, name, emailNormalized } = validateRegisterInput(input)
     const users = this.getUsers()
-    const emailIdentity = normalizeEmail(email)
-    if (!emailIdentity.valid) throw new Error(emailIdentity.error.message)
+    const emailIdentity = { valid: true, email, emailNormalized }
 
-    const existing = await users.collection.findOne({
-      $or: [
-        { email: emailIdentity.email },
-        { emailNormalized: emailIdentity.emailNormalized },
-      ],
-    })
+    let existing
+    try {
+      existing = await users.findByEmailNormalized(emailIdentity.emailNormalized)
+    } catch (error) {
+      if (error?.code === 'EMAIL_IDENTITY_CONFLICT' || error?.code === 11000) {
+        throw new Error('Email already in use.')
+      }
+      throw error
+    }
     if (existing) throw new Error('Email already in use.')
     const passwordHash = await hashPassword(password)
     const user = await users.create({
@@ -45,9 +55,17 @@ export class AuthService {
     return this.sanitize(user)
   }
 
-  async login({ email, password }) {
+  async login(input) {
+    const { email, password, emailNormalized } = validateLoginInput(input)
     const users = this.getUsers()
-    const user = await users.collection.findOne({ email })
+    const emailIdentity = { valid: true, email, emailNormalized }
+    let user
+    try {
+      user = await users.findByEmailNormalized(emailIdentity.emailNormalized)
+    } catch (error) {
+      if (error?.code === 'EMAIL_IDENTITY_CONFLICT') throw new Error('Invalid credentials.')
+      throw error
+    }
     if (!user || !(await verifyPassword(password, user.passwordHash))) throw new Error('Invalid credentials.')
     const accessToken = signAccessToken(user, this.jwtSecret)
     const refreshToken = signRefreshToken(user, this.jwtRefreshSecret)
@@ -87,7 +105,15 @@ export class AuthService {
   }
 
   sanitize(user) {
-    const { passwordHash, refreshTokens, resetTokenHash, verificationTokenHash, ...rest } = user
+    const {
+      _id,
+      firebaseUid,
+      passwordHash,
+      refreshTokens,
+      resetTokenHash,
+      verificationTokenHash,
+      ...rest
+    } = user
     return rest
   }
 
@@ -100,12 +126,13 @@ export class AuthService {
 
   async updateProfile(userId, changes) {
     const users = this.getUsers()
-    const allowed = { name: changes.name }
+    const allowed = validateProfileUpdate(changes)
     const updated = await users.updateById(userId, allowed)
     return this.sanitize(updated)
   }
 
   async changePassword(userId, currentPassword, newPassword) {
+    validatePasswordChange(currentPassword, newPassword)
     const users = this.getUsers()
     const user = await users.findById(userId)
     if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) throw new Error('Current password is incorrect.')
@@ -129,7 +156,15 @@ export class AuthService {
   }
 
   async createPasswordResetToken(email) {
-    const user = await this.users.collection.findOne({ email })
+    const emailIdentity = normalizeEmail(email)
+    if (!emailIdentity.valid) return null
+    let user
+    try {
+      user = await this.getUsers().findByEmailNormalized(emailIdentity.emailNormalized)
+    } catch (error) {
+      if (error?.code === 'EMAIL_IDENTITY_CONFLICT') return null
+      throw error
+    }
     if (!user) return null
     const token = generateSecureToken()
     const hash = hashToken(token)
@@ -138,6 +173,7 @@ export class AuthService {
   }
 
   async resetPassword(token, newPassword) {
+    validatePassword(newPassword, 'New password')
     const hash = hashToken(token)
     const user = await this.users.collection.findOne({ resetTokenHash: hash, resetTokenExpiresAt: { $gt: new Date() } })
     if (!user) throw new Error('Invalid or expired reset token.')

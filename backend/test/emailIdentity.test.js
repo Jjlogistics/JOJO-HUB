@@ -7,6 +7,7 @@ test('normalizes a valid lowercase email', () => {
     valid: true,
     email: 'user@example.com',
     emailNormalized: 'user@example.com',
+    isInternational: false,
   })
 })
 
@@ -15,6 +16,7 @@ test('normalizes a valid uppercase email', () => {
     valid: true,
     email: 'USER@EXAMPLE.COM',
     emailNormalized: 'user@example.com',
+    isInternational: false,
   })
 })
 
@@ -27,6 +29,7 @@ test('trims leading and trailing whitespace and preserves the display email', ()
     valid: true,
     email: 'User@Example.COM',
     emailNormalized: 'user@example.com',
+    isInternational: false,
   })
 })
 
@@ -85,9 +88,19 @@ test('rejects malformed domains', () => {
 })
 
 test('supports an internationalized local part', () => {
-  assert.equal(normalizeEmail('用户@example.com').valid, true)
+  assert.deepEqual(normalizeEmail('用户@example.com'), {
+    valid: true,
+    email: '用户@example.com',
+    emailNormalized: '用户@example.com',
+    isInternational: true,
+  })
 })
 
 test('supports an internationalized domain', () => {
-  assert.equal(normalizeEmail('user@例え.テスト').valid, true)
+  assert.deepEqual(normalizeEmail('user@例え.テスト'), {
+    valid: true,
+    email: 'user@例え.テスト',
+    emailNormalized: 'user@例え.テスト',
+    isInternational: true,
+  })
 })

@@ -119,7 +119,23 @@ test('D. two repositories sharing the same session', async () => {
 
     await withTransaction(async (session) => {
       await userRepo.create({ email: userEmail, role: 'customer' }, session)
-      await productRepo.create({ name: productName, price: 100, status: 'published' }, session)
+      await productRepo.create({
+        name: productName,
+        slug: `product-${runId}`,
+        description: 'Transaction test product.',
+        categoryId: 'transaction-test',
+        category: 'Transaction Test',
+        baseCurrency: 'NGN',
+        priceKobo: 10000,
+        priceVerification: {
+          status: 'verified',
+          sourceRef: 'https://example.test/transaction-test',
+          verificationMethod: 'admin-attestation-v1',
+          verifiedBy: 'transaction-test',
+          verifiedAt: new Date(),
+        },
+        status: 'draft',
+      }, session)
     })
 
     const foundUser = await userRepo.findAll({ email: userEmail })

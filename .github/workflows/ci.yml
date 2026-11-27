@@ -1,0 +1,99 @@
+name: CI
+
+# Continuous integration only. This workflow never deploys, never uses
+# production credentials, never touches production data, and never enables
+# real transactions or fulfillment. It runs lint, unit/integration tests, and
+# a production build against an isolated, ephemeral MongoDB replica set.
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: Frontend (lint, test, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - name: ESLint
+        run: npm run lint
+      - name: Unit/component tests
+        run: npm test
+      - name: Production build
+        run: npm run build
+
+  backend:
+    name: Backend (test against replica set)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      # Isolated, ephemeral CI database. These are throwaway local values,
+      # never production secrets. The replica set is created in a later step.
+      NODE_ENV: test
+      MONGODB_URI: mongodb://ci_admin:ci_admin_pw@127.0.0.1:27017/jojohub_ci?authSource=admin
+      MONGODB_DATABASE: jojohub_ci
+      MONGODB_URI_TEST: mongodb://ci_test:ci_test_pw@127.0.0.1:27017/jojohub_test?authSource=admin
+      MONGODB_DATABASE_TEST: jojohub_test
+      MONGODB_TEST_EXPECTED_HOST: 127.0.0.1
+      JWT_SECRET: ci-only-jwt-secret-value-at-least-32-characters-long
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-value-at-least-32-characters-long
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - name: Start single-node MongoDB replica set
+        run: |
+          docker run -d --name mongo-ci -p 27017:27017 \
+            mongo:7 --replSet rs0 --bind_ip_all
+      - name: Initiate replica set and create isolated users
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec mongo-ci mongosh --quiet --eval 'db.runCommand({ ping: 1 })'; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec mongo-ci mongosh --quiet --eval '
+            rs.initiate({ _id: "rs0", members: [{ _id: 0, host: "127.0.0.1:27017" }] });
+          '
+          sleep 5
+          docker exec mongo-ci mongosh --quiet --eval '
+            admin = db.getSiblingDB("admin");
+            admin.createUser({ user: "ci_admin", pwd: "ci_admin_pw", roles: [{ role: "root", db: "admin" }] });
+            admin.createUser({ user: "ci_test", pwd: "ci_test_pw", roles: [{ role: "readWrite", db: "jojohub_test" }] });
+          '
+      - name: Wait for replica set to elect a primary
+        run: |
+          for i in $(seq 1 30); do
+            if docker exec mongo-ci mongosh --quiet --eval 'db.hello().isWritablePrimary' | grep -q true; then
+              echo "primary ready"
+              break
+            fi
+            sleep 2
+          done
+      - name: Run backend tests
+        run: npm test

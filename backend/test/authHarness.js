@@ -2,9 +2,10 @@ import assert from 'node:assert/strict'
 import crypto from 'node:crypto'
 import dotenv from 'dotenv'
 import { MongoClient } from 'mongodb'
+import { resolveMongoTestConfig, TEST_DATABASE_NAME } from '../src/config/mongoTestConfig.js'
 
 // Isolated test database. Production data must never be touched by tests.
-const TEST_DB_NAME = 'jojohub_test'
+const TEST_DB_NAME = TEST_DATABASE_NAME
 
 // Load backend environment from the local .env without clobbering variables
 // already set in the process (e.g. by the CI/shell environment).
@@ -12,16 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 dotenv.config({ path: join(dirname(fileURLToPath(import.meta.url)), '..', '.env') })
 
-const uriTest = process.env.MONGODB_URI_TEST
-const dbNameTest = process.env.MONGODB_DATABASE_TEST ?? TEST_DB_NAME
-
-// Fail safely when the environment is not configured for test-database testing.
-if (!uriTest) {
-  throw new Error('MONGODB_URI_TEST is not configured; refusing to run database tests')
-}
-if (dbNameTest !== TEST_DB_NAME) {
-  throw new Error(`Refusing to run database tests against non-test database: ${dbNameTest}`)
-}
+const testMongoConfig = resolveMongoTestConfig(process.env)
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.trim().length < 32) {
   throw new Error('JWT_SECRET is not configured')
 }
@@ -33,8 +25,8 @@ if (process.env.JWT_SECRET === process.env.JWT_REFRESH_SECRET) {
 }
 
 // Point the Express app exclusively at the isolated test database.
-process.env.MONGODB_URI = uriTest
-process.env.MONGODB_DATABASE = dbNameTest
+process.env.MONGODB_URI = testMongoConfig.uri
+process.env.MONGODB_DATABASE = testMongoConfig.databaseName
 process.env.NODE_ENV = process.env.NODE_ENV || 'test'
 
 export { TEST_DB_NAME }
@@ -53,16 +45,21 @@ export function generateIdentity(suffix = '') {
   }
 }
 
-export async function connectTestDb() {
-  const client = new MongoClient(uriTest, {
+export async function connectTestDb({ MongoClientClass = MongoClient } = {}) {
+  const client = new MongoClientClass(testMongoConfig.uri, {
     serverSelectionTimeoutMS: 15000,
     connectTimeoutMS: 15000,
   })
-  await client.connect()
-  const db = client.db(TEST_DB_NAME)
-  assertTestDatabase(db.databaseName)
-  await db.command({ ping: 1 })
-  return { client, db }
+  try {
+    await client.connect()
+    const db = client.db(TEST_DB_NAME)
+    assertTestDatabase(db.databaseName)
+    await db.command({ ping: 1 })
+    return { client, db }
+  } catch (error) {
+    await client.close().catch(() => {})
+    throw error
+  }
 }
 
 export async function insertTestUser(db, attrs = {}) {
