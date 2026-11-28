@@ -63,10 +63,13 @@ export function getConnectionStartedAt() {
 
 export async function closeDatabase() {
   if (client) {
-    await client.close()
-    client = null
-    db = null
-    connectionStartedAt = null
+    try {
+      await client.close()
+    } finally {
+      client = null
+      db = null
+      connectionStartedAt = null
+    }
   }
 }
 

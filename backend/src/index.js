@@ -455,7 +455,7 @@ export async function start(port) {
   // persistent host from slow/idle connections without altering API
   // behaviour for well-behaved clients. keepAliveTimeout must stay below the
   // host's idle timeout (e.g. load balancer) to avoid reusing closed sockets.
-  server.keepAliveTimeout = 61_000
+  server.keepAliveTimeout = env.NODE_ENV === 'test' ? 1_000 : 61_000
   server.headersTimeout = 65_000
   server.requestTimeout = 120_000
   process.removeAllListeners('SIGINT')
