@@ -441,6 +441,15 @@ export async function start(port) {
       name: error?.name || 'Error',
       code: error?.code || 'DATABASE_CONNECTION_FAILED',
     })
+    // In test mode the suite intentionally exercises the degraded path (routes
+    // stay mounted behind dbRequiredMiddleware and /api/health reports 503), so
+    // startup continues. Outside tests a required database that cannot be
+    // reached is a fatal startup error: rethrow so the process exits non-zero
+    // and the host (e.g. Render) reports a failed deploy instead of a service
+    // that looks live but can never pass its readiness health check.
+    if (env.NODE_ENV !== 'test') {
+      throw error
+    }
   }
   if (!app._hasErrorHandlers) {
     app.use(notFoundHandler)

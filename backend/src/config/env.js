@@ -2,8 +2,14 @@ import 'dotenv/config'
 import { z } from 'zod'
 
 const envSchema = z.object({
-  MONGODB_URI: z.string().min(1, 'MONGODB_URI is required'),
-  MONGODB_DATABASE: z.string().min(1).default('jojohub'),
+  // Trim to tolerate copy-paste artifacts (leading/trailing whitespace or a
+  // trailing newline) when the connection string is pasted into a host's
+  // environment settings. An untrimmed URI makes the MongoDB driver throw
+  // MongoParseError at startup, which previously surfaced only as a generic
+  // DATABASE_CONNECTION_FAILED. The database name is trimmed for the same
+  // reason so a stray space cannot select the wrong database.
+  MONGODB_URI: z.string().trim().min(1, 'MONGODB_URI is required'),
+  MONGODB_DATABASE: z.string().trim().min(1).default('jojohub'),
   MONGODB_MAX_POOL_SIZE: z.coerce.number().int().positive().max(1000).default(10),
   MONGODB_MIN_POOL_SIZE: z.coerce.number().int().nonnegative().max(1000).default(0),
   MONGODB_MAX_IDLE_TIME_MS: z.coerce.number().int().positive().default(30000),
