@@ -1,14 +1,49 @@
+import { useEffect, useMemo, useState } from 'react'
 import SEO from '../components/seo/SEO'
 import CategoryGrid from '../components/home/CategoryGrid'
 import { categories } from '../data/categories'
-import { products } from '../data/products'
+import { useCatalog } from '../hooks/useCatalog'
+import { fetchCatalogCategories } from '../services/catalogService'
 import { pageMetadata } from '../config/site'
 
-const categoriesWithProducts = categories.filter((category) =>
-  products.some((product) => product.categorySlug === category.slug),
-)
-
 export default function Categories() {
+  const { products } = useCatalog()
+  const [backendCategories, setBackendCategories] = useState([])
+
+  useEffect(() => {
+    let active = true
+    fetchCatalogCategories()
+      .then((items) => {
+        if (active) setBackendCategories(Array.isArray(items) ? items : [])
+      })
+      .catch(() => {
+        // Category listing still works from the static catalogue on failure.
+        if (active) setBackendCategories([])
+      })
+    return () => { active = false }
+  }, [])
+
+  const categoriesWithProducts = useMemo(() => {
+    const populatedSlugs = new Set(products.map((product) => product.categorySlug).filter(Boolean))
+    const result = categories
+      .filter((category) => populatedSlugs.has(category.slug))
+      .map((category) => ({ ...category }))
+    const knownSlugs = new Set(result.map((category) => category.slug))
+    for (const category of backendCategories) {
+      if (!category || typeof category.slug !== 'string' || !category.slug) continue
+      if (knownSlugs.has(category.slug)) continue
+      if (!populatedSlugs.has(category.slug)) continue
+      result.push({
+        id: String(category.id ?? category.slug),
+        name: String(category.name ?? category.slug),
+        slug: category.slug,
+        description: typeof category.description === 'string' ? category.description : '',
+      })
+      knownSlugs.add(category.slug)
+    }
+    return result
+  }, [products, backendCategories])
+
   return (
     <main className="page-shell">
       <SEO

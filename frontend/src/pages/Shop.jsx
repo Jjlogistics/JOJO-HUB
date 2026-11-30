@@ -9,7 +9,7 @@ import ShopToolbar from '../components/shop/ShopToolbar'
 import ProductGrid from '../components/shop/ProductGrid'
 import ShopEmptyState from '../components/shop/ShopEmptyState'
 import ProductCurrencyNotices from '../components/common/ProductCurrencyNotices'
-import { products } from '../data/products'
+import { useCatalog } from '../hooks/useCatalog'
 import { categories, categorySubcategories, getCategoryBySlug } from '../data/categories'
 import { BASE_CURRENCY } from '../utils/currency'
 import { getCatalogAvailability, getCatalogPrice } from '../data/catalogConfig'
@@ -34,6 +34,7 @@ function isValidPriceValue(value) {
 
 export default function Shop() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { products, loading, error } = useCatalog()
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const filterButtonRef = useRef(null)
@@ -214,7 +215,7 @@ export default function Shop() {
     }
 
     return result
-  }, [category, subcategory, search, minPrice, maxPrice, availability, sort])
+  }, [category, subcategory, search, minPrice, maxPrice, availability, sort, products])
 
   // Only offer subcategories that contain at least one product
   // in the selected category, so the filter never lists
@@ -234,7 +235,7 @@ export default function Shop() {
     return (categorySubcategories[selected.id] || []).filter((sub) =>
       populated.has(sub.slug),
     )
-  }, [category])
+  }, [category, products])
 
   const visibleProducts = filteredProducts.slice(0, visibleCount)
   const hasMore = filteredProducts.length > visibleProducts.length
@@ -309,6 +310,14 @@ export default function Shop() {
           </ShopSidebar>
           <section className="shop-content" aria-label="Products">
             <ProductCurrencyNotices products={visibleProducts} />
+            {loading && (
+              <p className="shop-status" role="status">Loading the latest catalogue…</p>
+            )}
+            {error && !loading && (
+              <p className="shop-status shop-status--error" role="alert">
+                Showing the curated collection. Live catalogue updates are temporarily unavailable.
+              </p>
+            )}
             {filteredProducts.length === 0 ? (
               <ShopEmptyState onClear={handleClearAll} />
             ) : (

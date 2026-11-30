@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { HelmetProvider } from 'react-helmet-async'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthContext } from '../context/authContext'
 import * as aliExpressService from '../services/aliExpressService'
@@ -24,11 +25,13 @@ const AUTH = { isAuthenticated: true, loading: false, getFirebaseIdToken: async 
 
 function renderAdmin() {
   return render(
-    <HelmetProvider>
-      <AuthContext.Provider value={AUTH}>
-        <AdminAliExpress />
-      </AuthContext.Provider>
-    </HelmetProvider>,
+    <MemoryRouter>
+      <HelmetProvider>
+        <AuthContext.Provider value={AUTH}>
+          <AdminAliExpress />
+        </AuthContext.Provider>
+      </HelmetProvider>
+    </MemoryRouter>,
   )
 }
 

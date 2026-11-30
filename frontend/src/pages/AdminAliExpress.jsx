@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ArrowRight, LockKeyhole, Plus, RefreshCw, Search, ShoppingBag, Truck, X } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import {
@@ -599,6 +600,9 @@ export default function AdminAliExpress() {
                   <Plus size={24} aria-hidden="true" />
                   <h2>Import submitted</h2>
                   <p>Product {importResult.supplierProductId || details.productId} was imported as a draft. It is not published and no supplier order was placed.</p>
+                  <Link className="btn btn-primary" to="/admin/products">
+                    Review, price &amp; publish in Product Management
+                  </Link>
                   <button className="btn btn-secondary" type="button" onClick={() => setImportResult(null)}>Dismiss</button>
                 </div>
               )}

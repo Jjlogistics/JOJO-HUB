@@ -50,6 +50,7 @@ const CustomerPage = lazyPage(() => import('./pages/CustomerPage'))
 const AccountEmptyPage = lazyPage(() => import('./pages/AccountEmptyPage'))
 const AccountSettings = lazyPage(() => import('./pages/AccountSettings'))
 const AdminCatalog = lazyPage(() => import('./pages/AdminCatalog'))
+const AdminProducts = lazyPage(() => import('./pages/AdminProducts'))
 const AdminAliExpress = lazyPage(() => import('./pages/AdminAliExpress'))
 const AdminAliExpressCallback = lazyPage(() => import('./pages/AdminAliExpressCallback'))
 function App() {
@@ -65,6 +66,7 @@ function App() {
           element={<Shop />}
         />
         <Route path="/admin/catalog" element={<AdminCatalog />} />
+        <Route path="/admin/products" element={<AdminProducts />} />
         <Route path="/admin/aliexpress" element={<AdminAliExpress />} />
         <Route path="/admin/aliexpress/callback" element={<AdminAliExpressCallback />} />
         <Route

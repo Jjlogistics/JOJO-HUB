@@ -78,6 +78,17 @@ export function getCatalogPrice(
 ) {
   if (!product) return null
 
+  // Live backend catalogue products carry an authoritative NGN kobo price.
+  // This branch is mode-independent so a MongoDB-published product renders a
+  // real selling price in both development and production builds. The kobo
+  // value is converted to naira exactly once (never divided by 100 twice).
+  if (Number.isSafeInteger(product.catalogPriceKobo) && product.catalogPriceKobo > 0) {
+    const baseNaira = product.catalogPriceKobo / 100
+    const amount = getVariantPrice(product, selectedVariants, baseNaira)
+    if (amount === null || !isValidAmount(amount)) return null
+    return { amount, currency: 'NGN', isSample: false }
+  }
+
   if (mode === 'development') {
     const sample = product.samplePrice
     if (!sample || !isValidAmount(sample.amount) || !sample.currency) return null
@@ -104,6 +115,14 @@ export function getCatalogPrice(
 }
 
 export function getCatalogAvailability(product, mode = CATALOG_MODE) {
+  // Live backend catalogue products expose an explicit availability status.
+  // Honour it in every mode so out-of-stock items are never purchasable.
+  if (product?.catalogAvailability?.status) {
+    return {
+      status: product.catalogAvailability.status,
+      lastCheckedAt: product.catalogAvailability.lastCheckedAt ?? null,
+    }
+  }
   if (mode !== 'production') return null
   const inventory = product?.inventory
   if (

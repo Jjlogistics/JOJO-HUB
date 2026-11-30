@@ -448,3 +448,18 @@
     align-items: flex-start;
   }
 }
+
+.shop-status {
+  margin: 0 0 1rem;
+  color: var(--color-text-muted);
+  font-size: 0.95rem;
+}
+
+.shop-status--error {
+  color: #b45309;
+}
+
+.product-loading {
+  padding-block: 2rem;
+  color: var(--color-text-muted);
+}

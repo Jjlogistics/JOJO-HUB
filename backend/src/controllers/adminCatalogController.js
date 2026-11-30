@@ -90,6 +90,13 @@ export function createAdminCatalogController(productRepository, { activityLogSer
         if (!['draft', 'published', 'archived'].includes(status)) {
           return apiError(res, 400, 'INVALID_PRODUCT_STATUS', 'Product status is invalid.')
         }
+        // A product may only be created as published after it has passed
+        // verification. This prevents direct API calls from bypassing the
+        // review workflow. Full pricing/image/inventory requirements are still
+        // enforced by the product model during create().
+        if (status === 'published' && req.body.verificationStatus !== 'verified') {
+          return apiError(res, 400, 'PRODUCT_NOT_VERIFIED', 'A product must be verified before it can be published.')
+        }
         const doc = { ...req.body, status }
         if (typeof doc.slug === 'string') doc.slug = slugify(doc.slug)
         doc.createdBy = actorId(req)
@@ -167,6 +174,13 @@ export function createAdminCatalogController(productRepository, { activityLogSer
       try {
         const existing = await productRepository.findAdminByIdentifier(req.params.id)
         if (!existing) return apiError(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found.')
+        // Enforce verify-before-publish. The product model still validates the
+        // selling price, images, tracked inventory and availability evidence, but
+        // verification status is an explicit gate that must not be bypassable via
+        // a direct API request.
+        if (status === 'published' && existing.verificationStatus !== 'verified') {
+          return apiError(res, 409, 'PRODUCT_NOT_VERIFIED', 'A product must pass verification before it can be published.')
+        }
         const updated = await productRepository.updateById(String(existing._id), {
           status,
           updatedBy: actorId(req),

@@ -13,7 +13,8 @@ import ProductDelivery from '../components/product/ProductDelivery'
 import ProductDescription from '../components/product/ProductDescription'
 import ProductReviews from '../components/product/ProductReviews'
 import RelatedProducts from '../components/product/RelatedProducts'
-import { getProductBySlug, products } from '../data/products'
+import { getProductBySlug } from '../data/products'
+import { useCatalog } from '../hooks/useCatalog'
 import {
   getCatalogAvailability,
   getCatalogPrice,
@@ -73,7 +74,11 @@ function validateProduct(product, state) {
 
 export default function ProductDetails() {
   const { slug } = useParams()
-  const product = getProductBySlug(slug)
+  const { products, loading } = useCatalog()
+  const product = useMemo(
+    () => products.find((entry) => entry.slug === slug) || getProductBySlug(slug),
+    [products, slug],
+  )
   const [selectedVariants, setSelectedVariants] = useState({})
   const [personalizationValues, setPersonalizationValues] = useState({})
   const [personalizationFiles, setPersonalizationFiles] = useState({})
@@ -111,14 +116,39 @@ export default function ProductDetails() {
     return products
       .filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id)
       .slice(0, 4)
-  }, [product])
+  }, [product, products])
 
   const images = useMemo(() => {
     if (!product) return []
-    if (product.images && product.images.length > 0) return product.images
-    if (product.image) return [product.image]
-    return []
+    const list = Array.isArray(product.images) && product.images.length > 0
+      ? product.images
+      : (product.image ? [product.image] : [])
+    return list
+      .map((image) => {
+        if (typeof image === 'string') {
+          return image ? { src: image, alt: product.name } : null
+        }
+        const src = image?.src || image?.url
+        if (!src) return null
+        return { src, alt: image?.alt || image?.altText || product.name }
+      })
+      .filter(Boolean)
   }, [product])
+
+  if (!product && loading) {
+    return (
+      <main className="product-details-page">
+        <SEO
+          title="Loading Product | JOJO HUB"
+          description="Loading the product details."
+          noindex
+        />
+        <div className="container">
+          <p className="product-loading" role="status">Loading product…</p>
+        </div>
+      </main>
+    )
+  }
 
   if (!product) {
     return (
