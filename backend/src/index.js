@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import cors from 'cors'
 import helmet from 'helmet'
 import { loadEnv } from './config/env.js'
+import { resolveCorsOptions } from './config/corsConfig.js'
 import { connectDatabase, closeDatabase, getDatabase, isDatabaseConnected } from './config/db.js'
 import cookieParser from 'cookie-parser'
 import { AuthService } from './services/authService.js'
@@ -206,10 +207,7 @@ const adminDisputeLimiter = rateLimit({
 const adminAuth = createAdminAuthMiddleware(env.JWT_SECRET)
 
 app.use(helmet())
-app.use(cors({
-  origin: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',') : true,
-  credentials: true,
-}))
+app.use(cors(resolveCorsOptions(env)))
 app.use(cookieParser())
 app.use(express.json({ limit: '1mb' }))
 
