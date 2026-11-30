@@ -27,6 +27,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'refunds:read', 'refunds:write',
     'disputes:read', 'disputes:write',
     'payments:read', 'payments:write',
+    'aliexpress:read', 'aliexpress:write', 'aliexpress:authorize', 'aliexpress:manage',
   ],
   ADMIN: [
     'products:read', 'products:write', 'products:delete',
@@ -43,12 +44,14 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'refunds:read', 'refunds:write',
     'disputes:read', 'disputes:write',
     'payments:read', 'payments:write',
+    'aliexpress:read', 'aliexpress:write', 'aliexpress:authorize', 'aliexpress:manage',
   ],
   PRODUCT_MANAGER: [
     'products:read', 'products:write',
     'categories:read', 'categories:write',
     'inventory:read', 'inventory:write',
     'suppliers:read', 'suppliers:write',
+    'aliexpress:read', 'aliexpress:write',
   ],
   ORDER_MANAGER: [
     'orders:read', 'orders:write',
@@ -65,6 +68,7 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'refunds:read', 'refunds:write',
     'disputes:read', 'disputes:write',
     'payments:read',
+    'aliexpress:read',
   ],
   ANALYST: [
     'products:read',
@@ -81,12 +85,36 @@ export const ROLE_PERMISSIONS = Object.freeze({
     'refunds:read',
     'disputes:read',
     'payments:read',
+    'aliexpress:read',
   ],
 })
+
+export const ALL_ADMIN_PERMISSIONS = Object.freeze([
+  'products:read', 'products:write', 'products:delete',
+  'categories:read', 'categories:write', 'categories:delete',
+  'inventory:read', 'inventory:write',
+  'customers:read', 'customers:write',
+  'orders:read', 'orders:write',
+  'tickets:read', 'tickets:write',
+  'promotions:read', 'promotions:write', 'promotions:delete',
+  'activity:read', 'analytics:read',
+  'settings:read', 'settings:write',
+  'admins:read', 'admins:write',
+  'suppliers:read', 'suppliers:write', 'suppliers:delete',
+  'refunds:read', 'refunds:write',
+  'disputes:read', 'disputes:write',
+  'payments:read', 'payments:write',
+  'aliexpress:read', 'aliexpress:write', 'aliexpress:authorize', 'aliexpress:manage',
+])
 
 export function hasPermission(role, permission) {
   if (!ADMIN_ROLES.includes(role)) return false
   return ROLE_PERMISSIONS[role] && ROLE_PERMISSIONS[role].includes(permission)
+}
+
+export function permissionsForRole(role) {
+  if (!role || typeof role !== 'string') return []
+  return ALL_ADMIN_PERMISSIONS.filter((perm) => hasPermission(role, perm))
 }
 
 export function validate(data = {}) {

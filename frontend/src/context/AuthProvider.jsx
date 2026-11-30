@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AuthContext } from './authContext'
 import * as authService from '../services/authService'
+import { setIdTokenGetter } from '../services/aliExpressService'
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
@@ -31,6 +32,10 @@ export function AuthProvider({ children }) {
     }).catch(() => {
       if (active) setCatalogClaim({ uid: user.uid, isAdmin: false })
     })
+
+    if (active && user) {
+      setIdTokenGetter(() => user.getIdToken())
+    }
 
     return () => { active = false }
   }, [user])
@@ -71,7 +76,12 @@ export function AuthProvider({ children }) {
 
   const isEmailVerified = Boolean(user?.emailVerified)
 
-  const value = useMemo(
+  const getFirebaseIdToken = useCallback(async () => {
+  if (!user) return null
+  return user.getIdToken()
+}, [user])
+
+const value = useMemo(
     () => ({
       user,
       loading,
@@ -79,6 +89,7 @@ export function AuthProvider({ children }) {
       isEmailVerified,
       catalogAdmin,
       claimsLoading,
+      getFirebaseIdToken,
       signIn,
       signUp,
       signInWithGoogle,
@@ -93,6 +104,7 @@ export function AuthProvider({ children }) {
       isEmailVerified,
       catalogAdmin,
       claimsLoading,
+      getFirebaseIdToken,
       signIn,
       signUp,
       signInWithGoogle,

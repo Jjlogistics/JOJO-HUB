@@ -794,3 +794,5 @@ export function toPublicProductProjection(product) {
 }
 
 export const indexes = [{ key: { slug: 1 }, unique: true, sparse: true }, { key: { status: 1 } }, { key: { name: 'text' } }]
+
+export { isText, isValidDate, validateSupplierImageList, validateSupplierVariantList }

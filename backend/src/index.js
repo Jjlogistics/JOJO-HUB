@@ -37,6 +37,7 @@ import { createAdminRefundRoutes } from './routes/adminRefundRoutes.js'
 import { createAdminDisputeRoutes } from './routes/adminDisputeRoutes.js'
 import { createCustomerRefundRoutes } from './routes/customerRefundRoutes.js'
 import { createCustomerDisputeRoutes } from './routes/customerDisputeRoutes.js'
+import { createAliExpressRoutes } from './routes/aliExpressRoutes.js'
 import rateLimit from 'express-rate-limit'
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js'
 import { createAdminAuthMiddleware } from './middleware/rbacMiddleware.js'
@@ -336,6 +337,10 @@ export async function start(port) {
     removeMountedHandler(app._adminTransactionReconciliationRouter)
     app._adminTransactionReconciliationRouter = undefined
   }
+  if (typeof app._aliExpressRouter !== 'undefined') {
+    removeMountedHandler(app._aliExpressRouter)
+    app._aliExpressRouter = undefined
+  }
   try {
     await connectDatabase(env)
     // Fully reset the rate limiter stores between test runs for isolation.
@@ -388,6 +393,9 @@ export async function start(port) {
     const adminRefundRouter = createAdminRefundRoutes(db, { activityLogService })
     const adminDisputeRouter = createAdminDisputeRoutes(db)
     const adminTransactionReconciliationRouter = createAdminTransactionReconciliationRoutes(db, { activityLogService })
+    const aliExpressRouter = createAliExpressRoutes(db)
+    app._aliExpressRouter = aliExpressRouter
+    app.use('/api/admin/aliexpress', adminSuppliersLimiter, dbRequiredMiddleware, aliExpressRouter)
     app._catalogRouter = catalogRouter
     app._adminCatalogRouter = adminCatalogRouter
     app._customerProfileRouter = customerProfileRouter

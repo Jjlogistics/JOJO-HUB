@@ -1,5 +1,8 @@
 import { initializeFirebaseAdmin, FIREBASE_ADMIN_APP_NAME } from '../config/firebaseAdmin.js'
 import { normalizeEmail } from '../utils/emailIdentity.js'
+import { AdminRepository } from '../repositories/adminRepository.js'
+import { getDatabase } from '../config/db.js'
+import { permissionsForRole } from '../models/adminModel.js'
 
 function authError(res, status, code, message) {
   return res.status(status).json({ error: { code, message } })
@@ -147,4 +150,44 @@ export function requireFirebaseCatalogAdmin(req, res, next) {
     })
   }
   return next()
+}
+
+/**
+ * Resolves the JOJO HUB administrator identity for a verified Firebase user.
+ *
+ * Mounted after firebaseAuthMiddleware on administrator routes. Firebase
+ * verifies the ID token; the administrator identity (role, permissions) is
+ * then resolved from the MongoDB admins directory and exposed as req.admin so
+ * the existing RBAC middleware (requirePermission, requireRole, ...) keeps
+ * its current contract without any JWT authentication on these routes.
+ */
+export function createFirebaseAdminIdentityMiddleware({
+  adminRepository,
+  getDb = getDatabase,
+} = {}) {
+  return async function firebaseAdminIdentityMiddleware(req, res, next) {
+    if (!req.firebaseIdentity) {
+      return authError(res, 401, 'AUTHENTICATION_REQUIRED', 'Firebase authentication is required.')
+    }
+
+    const repository = adminRepository || new AdminRepository(getDb())
+    let admin
+    try {
+      admin = await repository.collection.findOne({ email: req.firebaseIdentity.email })
+    } catch {
+      return authError(res, 503, 'ADMIN_DIRECTORY_UNAVAILABLE', 'The administrator directory is unavailable.')
+    }
+    if (!admin) {
+      return authError(res, 403, 'ADMIN_NOT_ENROLLED', 'This Firebase identity is not enrolled as an administrator. Contact an authorized operator to create an administrator account.')
+    }
+
+    const role = typeof admin.role === 'string' && admin.role.length > 0 ? admin.role : 'ADMIN'
+    req.admin = {
+      id: admin._id.toString(),
+      email: admin.email,
+      role,
+      permissions: permissionsForRole(role),
+    }
+    next()
+  }
 }
