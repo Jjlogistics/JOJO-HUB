@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { X, ChevronRight } from 'lucide-react'
 import { categories } from '../../data/categories'
+import { useAuth } from '../../hooks/useAuth'
 
 const mobileNavItems = [
   { to: '/', label: 'Home' },
@@ -14,8 +15,13 @@ const mobileNavItems = [
 ]
 
 export default function MobileNavigation({ isOpen, onClose }) {
+  const { catalogAdmin } = useAuth()
   const panelRef = useRef(null)
   const previousActiveElement = useRef(null)
+
+  const navItems = catalogAdmin
+    ? [...mobileNavItems, { to: '/admin/catalog', label: 'Admin' }]
+    : mobileNavItems
 
   useEffect(() => {
     if (isOpen) {
@@ -114,7 +120,7 @@ export default function MobileNavigation({ isOpen, onClose }) {
 
         <nav className="mobile-nav-content" aria-label="Mobile navigation">
           <ul className="mobile-nav-list" role="menu">
-            {mobileNavItems.map((item) => (
+            {navItems.map((item) => (
               <li key={item.to} role="none">
                 <Link
                   to={item.to}

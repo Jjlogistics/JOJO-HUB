@@ -4,6 +4,12 @@ import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import MobileNavigation from './MobileNavigation'
 
+const authState = vi.hoisted(() => ({ catalogAdmin: false }))
+
+vi.mock('../../hooks/useAuth', () => ({
+  useAuth: () => ({ catalogAdmin: authState.catalogAdmin }),
+}))
+
 function renderNavigation(isOpen = true) {
   const onClose = vi.fn()
   render(
@@ -88,5 +94,24 @@ describe('MobileNavigation keyboard accessibility', () => {
     categories.forEach((link) => {
       expect(panel).toContainElement(link)
     })
+  })
+})
+
+describe('MobileNavigation admin entry', () => {
+  it('shows an Admin link to /admin/catalog when catalogAdmin is true', () => {
+    authState.catalogAdmin = true
+    renderNavigation()
+
+    const link = screen.getByRole('menuitem', { name: 'Admin' })
+    expect(link).toHaveAttribute('href', '/admin/catalog')
+  })
+
+  it('hides the Admin link for ordinary customers without the claim', () => {
+    authState.catalogAdmin = false
+    renderNavigation()
+
+    expect(
+      screen.queryByRole('menuitem', { name: 'Admin' }),
+    ).not.toBeInTheDocument()
   })
 })

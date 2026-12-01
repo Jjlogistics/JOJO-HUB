@@ -6,7 +6,7 @@ import HeaderActions from './HeaderActions'
 
 const navigate = vi.hoisted(() => vi.fn())
 const signOut = vi.hoisted(() => vi.fn())
-const authState = vi.hoisted(() => ({ isAuthenticated: true }))
+const authState = vi.hoisted(() => ({ isAuthenticated: true, catalogAdmin: false }))
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal()
@@ -19,6 +19,7 @@ vi.mock('react-router-dom', async (importOriginal) => {
 vi.mock('../../hooks/useAuth', () => ({
   useAuth: () => ({
     isAuthenticated: authState.isAuthenticated,
+    catalogAdmin: authState.catalogAdmin,
     signOut,
   }),
 }))
@@ -36,6 +37,7 @@ describe('HeaderActions sign out', () => {
     navigate.mockClear()
     signOut.mockReset()
     authState.isAuthenticated = true
+    authState.catalogAdmin = false
   })
 
   it('shows the sign out button only when authenticated', () => {
@@ -106,5 +108,31 @@ describe('HeaderActions sign out', () => {
     expect(
       screen.getByRole('button', { name: 'Sign out' }),
     ).toBeEnabled()
+  })
+})
+
+describe('HeaderActions admin link', () => {
+  beforeEach(() => {
+    authState.isAuthenticated = true
+    authState.catalogAdmin = false
+  })
+
+  it('shows an Admin link to /admin/catalog when catalogAdmin is true', () => {
+    authState.catalogAdmin = true
+    renderHeaderActions()
+
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute(
+      'href',
+      '/admin/catalog',
+    )
+  })
+
+  it('hides the Admin link for ordinary customers without the claim', () => {
+    authState.catalogAdmin = false
+    renderHeaderActions()
+
+    expect(
+      screen.queryByRole('link', { name: 'Admin' }),
+    ).not.toBeInTheDocument()
   })
 })

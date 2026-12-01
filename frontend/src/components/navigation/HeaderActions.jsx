@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Heart, LogOut, UserRound, ShoppingCart } from 'lucide-react'
+import { Heart, LogOut, ShieldCheck, UserRound, ShoppingCart } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 import { getAuthErrorMessage } from '../../utils/authErrors'
 
 export default function HeaderActions({ cartCount = 0, wishlistCount = 0, className = '' }) {
-  const { isAuthenticated, signOut } = useAuth()
+  const { isAuthenticated, catalogAdmin, signOut } = useAuth()
   const navigate = useNavigate()
   const [isSigningOut, setIsSigningOut] = useState(false)
   const [signoutError, setSignoutError] = useState('')
@@ -51,6 +51,16 @@ export default function HeaderActions({ cartCount = 0, wishlistCount = 0, classN
       >
         <UserRound size={20} className="icon" aria-hidden="true" />
       </Link>
+
+      {catalogAdmin && (
+        <Link
+          to="/admin/catalog"
+          className="icon-button admin-button"
+          aria-label="Admin"
+        >
+          <ShieldCheck size={20} className="icon" aria-hidden="true" />
+        </Link>
+      )}
 
       {isAuthenticated && (
         <span className="signout-wrapper">
