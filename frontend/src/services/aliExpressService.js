@@ -35,7 +35,9 @@ async function aliExpressFetch(path, { method = 'GET', body } = {}) {
     parsed = { error: { code: 'INVALID_RESPONSE', message: 'Invalid response from server.' } }
   }
   if (!response.ok) {
-    const error = new Error(parsed.error?.message || 'AliExpress request failed.')
+    const message =
+      parsed.error?.message || `AliExpress request failed (HTTP ${response.status}).`
+    const error = new Error(message)
     error.code = parsed.error?.code || 'REQUEST_FAILED'
     error.status = response.status
     throw error
