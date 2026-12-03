@@ -33,6 +33,9 @@ export class EmailService {
         port: env.EMAIL_PORT,
         secure: env.EMAIL_PORT === 465,
         auth: { user: env.EMAIL_USER, pass: env.EMAIL_PASS },
+        connectionTimeout: 10000,
+        greetingTimeout: 10000,
+        socketTimeout: 15000,
       })
       : null
   }

@@ -39,6 +39,9 @@ test('verification email uses backend SMTP settings and a frontend verification 
     port: 587,
     secure: false,
     auth: { user: 'noreply@example.test', pass: 'test-password' },
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
   })
   assert.equal(sentMessage.to, 'person@example.test')
   assert.equal(sentMessage.from, 'noreply@example.test')

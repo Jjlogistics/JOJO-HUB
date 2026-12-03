@@ -182,7 +182,9 @@ export default function Signup() {
       })
       setVerificationSent(true)
     } catch (error) {
-      setFormError(getAuthErrorMessage(error))
+      setFormError(error?.code === 'REQUEST_TIMEOUT'
+        ? getAuthErrorMessage({ code: 'REGISTRATION_TIMEOUT' })
+        : getAuthErrorMessage(error))
       setIsSubmitting(false)
       return
     }

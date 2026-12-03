@@ -141,6 +141,9 @@ only in the backend environment, never from a frontend variable.
 - Test new registration, unverified login rejection, link expiry, successful
   verification, and resend behavior with a dedicated staging account.
 - Customers cannot obtain a login session until their email is verified.
+- SMTP connection, greeting, and idle socket waits are bounded to 10s, 10s, and
+  15s; the frontend allows up to 60s for registration so it can return a clear
+  delivery error instead of abandoning the request early.
 - Registration logs contain only sanitized SMTP diagnostics such as the error
   code, SMTP response code, and command. Never log SMTP credentials, recipient
   addresses, message bodies, or full SMTP responses.

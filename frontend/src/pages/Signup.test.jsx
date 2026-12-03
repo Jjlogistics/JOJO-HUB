@@ -100,4 +100,24 @@ describe('Signup', () => {
       'Your account was created, but the verification email could not be sent.',
     )
   })
+
+  it('warns against duplicate signup when the request times out', async () => {
+    const user = userEvent.setup()
+    signUp.mockRejectedValue({ code: 'REQUEST_TIMEOUT' })
+    render(
+      <MemoryRouter>
+        <Signup />
+      </MemoryRouter>,
+    )
+
+    await completeSignupForm(user)
+    await user.click(screen.getByRole('button', { name: 'Create Account' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Your signup request timed out. Your account may already have been created.',
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Try signing in and requesting a verification email before registering again.',
+    )
+  })
 })

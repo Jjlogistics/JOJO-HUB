@@ -22,6 +22,7 @@ describe('apiClientConfig', () => {
     expect(getRequestTimeout('/api/customer/me')).toBe(20000)
     expect(getRequestTimeout('/api/cart/items')).toBe(15000)
     expect(getRequestTimeout('/api/admin/catalog/products')).toBe(20000)
+    expect(getRequestTimeout('/api/auth/register')).toBe(60000)
   })
 
   it('prefers the longest prefix match', () => {

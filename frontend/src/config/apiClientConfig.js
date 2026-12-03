@@ -9,7 +9,7 @@ export const API_CLIENT_CONFIG = {
     '/api/health': 5000,
     '/api/csrf-token': 5000,
     '/api/auth/login': 15000,
-    '/api/auth/register': 15000,
+    '/api/auth/register': 60000,
     '/api/auth/refresh': 10000,
     '/api/catalog': 15000,
     '/api/admin/catalog': 20000,
