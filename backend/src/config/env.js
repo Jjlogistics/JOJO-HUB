@@ -79,6 +79,58 @@ const envSchema = z.object({
       path: ['EMAIL_USER'],
     })
   }
+  if (data.NODE_ENV === 'production') {
+    if (!data.EMAIL_HOST) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'EMAIL_HOST is required in production',
+        path: ['EMAIL_HOST'],
+      })
+    }
+    if (!data.EMAIL_USER) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'EMAIL_USER is required in production',
+        path: ['EMAIL_USER'],
+      })
+    }
+    if (!data.EMAIL_PASS) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'EMAIL_PASS is required in production',
+        path: ['EMAIL_PASS'],
+      })
+    }
+    const frontendUrl = data.FRONTEND_BASE_URL || data.CLIENT_URL
+    if (!frontendUrl) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'FRONTEND_BASE_URL or CLIENT_URL is required in production',
+        path: ['FRONTEND_BASE_URL'],
+      })
+    } else {
+      const url = new URL(frontendUrl)
+      if (url.protocol !== 'https:' || url.username || url.password ||
+        url.pathname !== '/' || url.search || url.hash) {
+        ctx.addIssue({
+          code: 'custom',
+          message: 'Production frontend URL must be an HTTPS origin without a path',
+          path: ['FRONTEND_BASE_URL'],
+        })
+      } else {
+        const allowedOrigins = data.CORS_ORIGIN
+          .split(',')
+          .map((origin) => new URL(origin.trim()).origin)
+        if (!allowedOrigins.includes(url.origin)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'CORS_ORIGIN must include the production frontend origin',
+            path: ['CORS_ORIGIN'],
+          })
+        }
+      }
+    }
+  }
 })
 
 export function loadEnv() {

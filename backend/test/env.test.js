@@ -166,6 +166,40 @@ test('environment configuration requires EMAIL_USER and EMAIL_PASS together', ()
   }
 })
 
+test('production environment requires working email-verification settings and an HTTPS frontend origin', () => {
+  const snapshot = Object.fromEntries(secretKeys.map((key) => [key, process.env[key]]))
+  try {
+    process.env.MONGODB_URI = 'mongodb://isolated.example.invalid/test'
+    process.env.MONGODB_DATABASE = 'jojohub_test'
+    process.env.NODE_ENV = 'production'
+    process.env.JWT_SECRET = 'access-test-secret-0123456789abcdef'
+    process.env.JWT_REFRESH_SECRET = 'refresh-test-secret-fedcba9876543210'
+    process.env.CORS_ORIGIN = 'https://store.example.test'
+    delete process.env.EMAIL_HOST
+    delete process.env.EMAIL_USER
+    delete process.env.EMAIL_PASS
+    delete process.env.CLIENT_URL
+    delete process.env.FRONTEND_BASE_URL
+
+    assert.throws(() => loadEnv(), /EMAIL_HOST is required in production/)
+
+    process.env.EMAIL_HOST = 'smtp.example.test'
+    process.env.EMAIL_USER = 'noreply@example.test'
+    process.env.EMAIL_PASS = 'smtp-test-password'
+    process.env.FRONTEND_BASE_URL = 'http://store.example.test'
+    assert.throws(() => loadEnv(), /Production frontend URL must be an HTTPS origin/)
+
+    process.env.FRONTEND_BASE_URL = 'https://store.example.test'
+    process.env.CORS_ORIGIN = 'https://other.example.test'
+    assert.throws(() => loadEnv(), /CORS_ORIGIN must include the production frontend origin/)
+
+    process.env.CORS_ORIGIN = 'https://store.example.test'
+    assert.equal(loadEnv().FRONTEND_BASE_URL, 'https://store.example.test')
+  } finally {
+    restoreEnvironment(snapshot)
+  }
+})
+
 test('environment configuration requires an explicit CORS origin', () => {
   const snapshot = Object.fromEntries(secretKeys.map((key) => [key, process.env[key]]))
   try {

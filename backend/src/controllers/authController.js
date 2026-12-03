@@ -132,7 +132,7 @@ export function createAuthController(authService, { emailService } = {}) {
           }
         }
         return res.status(202).json({
-          message: 'If an account exists and needs verification, a link has been sent.',
+          message: 'If an unverified account exists, we will attempt to send a verification link. If it does not arrive, try again later or contact support.',
         })
       } catch (error) {
         console.error('Verification email resend failed', {
@@ -143,7 +143,7 @@ export function createAuthController(authService, { emailService } = {}) {
         return res.status(503).json({
           error: {
             code: 'VERIFICATION_UNAVAILABLE',
-            message: 'Email verification is temporarily unavailable.',
+            message: 'We could not process the verification email request. Please try again later.',
           },
         })
       }

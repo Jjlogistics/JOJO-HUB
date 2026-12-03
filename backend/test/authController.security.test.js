@@ -126,6 +126,37 @@ test('registration fails before creating an account when SMTP is unavailable', a
   assert.equal(res.body.error.code, 'EMAIL_DELIVERY_UNAVAILABLE')
 })
 
+test('registration reports a safe delivery failure after account creation', async () => {
+  const controller = createAuthController({
+    async register() {
+      return { id: 'customer-id', email: 'person@example.com', emailVerified: false }
+    },
+    async createEmailVerificationToken() {
+      return 'a'.repeat(64)
+    },
+  }, {
+    emailService: {
+      isConfigured: () => true,
+      async sendVerificationEmail() {
+        const error = new Error('private SMTP details')
+        error.code = 'EMAIL_DELIVERY_FAILED'
+        throw error
+      },
+    },
+  })
+  const res = response()
+  await controller.register({
+    body: { email: 'person@example.com', password: 'valid-test-password', name: 'Person' },
+  }, res)
+  assert.equal(res.statusCode, 503)
+  assert.deepEqual(res.body, {
+    error: {
+      code: 'VERIFICATION_EMAIL_SEND_FAILED',
+      message: 'Your account was created, but the verification email could not be sent. Please request another email.',
+    },
+  })
+})
+
 test('verification controller consumes the submitted token', async () => {
   let usedToken
   const controller = createAuthController({
@@ -154,8 +185,37 @@ test('verification resend returns the same response for unknown addresses', asyn
   await controller.resendVerification({ body: { email: 'unknown@example.com' } }, res)
   assert.equal(res.statusCode, 202)
   assert.deepEqual(res.body, {
-    message: 'If an account exists and needs verification, a link has been sent.',
+    message: 'If an unverified account exists, we will attempt to send a verification link. If it does not arrive, try again later or contact support.',
   })
+})
+
+test('verification resend does not claim delivery when SMTP rejects the message', async () => {
+  const originalError = console.error
+  console.error = () => {}
+  try {
+    const controller = createAuthController({
+      async createEmailVerificationForEmail() {
+        return { email: 'person@example.com', token: 'a'.repeat(64) }
+      },
+    }, {
+      emailService: {
+        isConfigured: () => true,
+        async sendVerificationEmail() {
+          const error = new Error('private SMTP details')
+          error.code = 'EMAIL_DELIVERY_FAILED'
+          throw error
+        },
+      },
+    })
+    const res = response()
+    await controller.resendVerification({ body: { email: 'person@example.com' } }, res)
+    assert.equal(res.statusCode, 202)
+    assert.deepEqual(res.body, {
+      message: 'If an unverified account exists, we will attempt to send a verification link. If it does not arrive, try again later or contact support.',
+    })
+  } finally {
+    console.error = originalError
+  }
 })
 
 test('login returns a verification-required response without issuing cookies', async () => {

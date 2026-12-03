@@ -94,7 +94,7 @@ export default function Login() {
     setStatusMessage('')
     try {
       await resendVerification(email.trim())
-      setStatusMessage('If an unverified account exists for this address, a verification link has been sent.')
+      setStatusMessage('If an unverified account exists, we will attempt to send a verification link. If it does not arrive, try again later or contact support.')
       setCanResendVerification(false)
     } catch (error) {
       setFormError(getAuthErrorMessage(error))

@@ -27,6 +27,17 @@ describe('getAuthErrorMessage', () => {
       .toBe('Verify your email address before signing in.')
   })
 
+  it('explains production signup and verification service failures', () => {
+    expect(getAuthErrorMessage({ code: 'REGISTRATION_FAILED' }))
+      .toBe('We could not create your account right now. Please try again shortly.')
+    expect(getAuthErrorMessage({ code: 'VERIFICATION_EMAIL_SEND_FAILED' }))
+      .toContain('verification email could not be sent')
+    expect(getAuthErrorMessage({ code: 'EMAIL_VERIFICATION_FAILED' }))
+      .toBe('We could not verify your email right now. Please try again shortly.')
+    expect(getAuthErrorMessage({ code: 'VERIFICATION_UNAVAILABLE' }))
+      .toBe('We could not process the verification email request. Please try again later.')
+  })
+
   it('uses a friendly fallback without exposing unexpected server details', () => {
     expect(getAuthErrorMessage(new Error('private server detail')))
       .toBe('Something went wrong. Please try again.')

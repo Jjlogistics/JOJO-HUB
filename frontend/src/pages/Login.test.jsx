@@ -212,7 +212,7 @@ describe('Login error handling', () => {
     await waitFor(() => {
       expect(resendVerification).toHaveBeenCalledWith('user@example.com')
       expect(screen.getByRole('status')).toHaveTextContent(
-        'If an unverified account exists for this address, a verification link has been sent.',
+        'If an unverified account exists, we will attempt to send a verification link. If it does not arrive, try again later or contact support.',
       )
     })
   })

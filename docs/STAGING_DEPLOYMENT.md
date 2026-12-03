@@ -128,6 +128,11 @@ only in the backend environment, never from a frontend variable.
 ## 6. Email verification
 
 - Configure and verify email delivery before enabling customer registration.
+- In production, set `NODE_ENV=production`, `EMAIL_HOST`, `EMAIL_PORT`,
+  `EMAIL_USER`, `EMAIL_PASS`, and `FRONTEND_BASE_URL` (or `CLIENT_URL`) in the
+  backend host environment. Production startup now fails with a named
+  configuration error if required SMTP credentials or an HTTPS frontend origin
+  are missing or invalid. `CORS_ORIGIN` must include that exact frontend origin.
 - Set `CLIENT_URL` or `FRONTEND_BASE_URL` to the canonical HTTPS frontend
   origin so emailed links return to `/verify-email`.
 - Test new registration, unverified login rejection, link expiry, successful
