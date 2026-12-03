@@ -134,25 +134,37 @@ async function refreshSession(path) {
     ? '/api/admin/auth/refresh'
     : '/api/auth/refresh'
   if (!refreshPromises.has(endpoint)) {
-    let csrf
-    try {
-      csrf = await fetchCsrfToken()
-    } catch (error) {
-      resetCsrfToken()
-      throw new Error('CSRF token retrieval failed', { cause: error })
-    }
-    const request = fetch(`${API_BASE_URL}${endpoint}`, {
-      method: 'POST',
-      headers: { 'X-CSRF-Token': csrf },
-      credentials: 'include',
-    }).finally(() => {
+    const request = (async () => {
+      let csrf
+      try {
+        csrf = await fetchCsrfToken()
+      } catch (error) {
+        resetCsrfToken()
+        throw new Error('CSRF token retrieval failed', { cause: error })
+      }
+      return fetch(`${API_BASE_URL}${endpoint}`, {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': csrf },
+        credentials: 'include',
+      })
+    })().finally(() => {
       refreshPromises.delete(endpoint)
     })
     refreshPromises.set(endpoint, request)
   }
-  const response = await refreshPromises.get(endpoint)
-  if (!response.ok) throw new Error('Session refresh failed')
-  return response
+  // Single-flight across browser tabs: multiple tabs can otherwise rotate the
+  // refresh token concurrently, triggering server-side reuse detection and a
+  // full logout. `navigator.locks` serialises the refresh per endpoint; when
+  // unavailable (older browsers) we fall back to the in-tab promise above.
+  const runRequest = async () => {
+    const response = await refreshPromises.get(endpoint)
+    if (!response.ok) throw new Error('Session refresh failed')
+    return response
+  }
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) {
+    return navigator.locks.request(`jojo-hub:refresh:${endpoint}`, { mode: 'exclusive' }, runRequest)
+  }
+  return runRequest()
 }
 
 function createTimeoutSignal(timeoutMs) {

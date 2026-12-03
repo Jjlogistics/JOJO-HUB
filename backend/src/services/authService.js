@@ -119,8 +119,14 @@ export class AuthService {
     const oldHash = hashToken(refreshToken)
     const tokens = user.refreshTokens || []
     if (!tokens.includes(oldHash)) {
-      await users.updateById(user._id.toString(), { refreshTokens: [] })
-      throw new Error('Refresh token reuse detected. All sessions revoked.')
+      // The presented token is not part of the active family. This is either a
+      // genuine reuse (an already-rotated token replayed later) or a benign
+      // concurrent rotation (two tabs presented the same valid token and one
+      // already rotated it). Revoking the whole family on a benign race would
+      // log the user out, so we reject this single request without wiping the
+      // family; a true attacker replay gains no new token, and the legitimate
+      // client retries with the newest cookie.
+      throw new Error('Invalid refresh token.')
     }
     const newRefreshToken = signRefreshToken(user, this.jwtRefreshSecret)
     const result = await users.collection.updateOne(
@@ -128,8 +134,9 @@ export class AuthService {
       { $set: { refreshTokens: (tokens.filter(t => t !== oldHash)).concat([hashToken(newRefreshToken)]) } },
     )
     if (result.modifiedCount === 0) {
-      await users.updateById(user._id.toString(), { refreshTokens: [] })
-      throw new Error('Refresh token reuse detected. All sessions revoked.')
+      // Another tab rotated the same token first. Do not revoke the family;
+      // reject this request so the client retries with the newest cookie.
+      throw new Error('Invalid refresh token.')
     }
     const accessToken = signAccessToken(user, this.jwtSecret)
     return { accessToken, refreshToken: newRefreshToken }

@@ -9,6 +9,7 @@ import {
 } from '../utils/authTokens.js'
 import { hasPermission } from '../models/adminModel.js'
 import { normalizeEmail } from '../utils/emailIdentity.js'
+import { sessionCookieOptions } from '../utils/cookieOptions.js'
 import { ObjectId } from 'mongodb'
 
 function apiError(res, status, code, message) {
@@ -16,13 +17,7 @@ function apiError(res, status, code, message) {
 }
 
 function adminCookieOptions() {
-  const production = process.env.NODE_ENV === 'production'
-  return {
-    httpOnly: true,
-    secure: production,
-    sameSite: production ? 'none' : 'lax',
-    path: '/',
-  }
+  return sessionCookieOptions()
 }
 
 function setAdminSessionCookies(res, accessToken, refreshToken) {
@@ -194,7 +189,9 @@ export function createAdminAuthController({
         const oldHash = hashToken(refreshToken)
         const storedTokens = admin.refreshTokens || []
         if (!storedTokens.includes(oldHash)) {
-          await repository.collection.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } })
+          // Not in the active family: either a genuine replay or a benign
+          // concurrent rotation. Reject this request without revoking the
+          // family so a race does not log the administrator out.
           return apiError(res, 401, 'INVALID_REFRESH_TOKEN', 'Session refresh failed.')
         }
 
@@ -214,7 +211,8 @@ export function createAdminAuthController({
           { $set: { refreshTokens: nextTokens } },
         )
         if (result.modifiedCount !== 1) {
-          await repository.collection.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } })
+          // Another tab rotated the same token first. Do not revoke the family;
+          // reject this request so the client retries with the newest cookie.
           return apiError(res, 401, 'INVALID_REFRESH_TOKEN', 'Session refresh failed.')
         }
 

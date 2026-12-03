@@ -1,4 +1,5 @@
 import { validateRegisterInput } from '../utils/authValidation.js'
+import { sessionCookieOptions } from '../utils/cookieOptions.js'
 
 function safeDiagnosticValue(value) {
   if (typeof value === 'number' && Number.isSafeInteger(value)) return value
@@ -28,24 +29,12 @@ function safeErrorDiagnostics(error) {
 
 export function createAuthController(authService, { emailService } = {}) {
   const setSessionCookies = (res, accessToken, refreshToken) => {
-    const production = process.env.NODE_ENV === 'production'
-    const cookieOptions = {
-      httpOnly: true,
-      secure: production,
-      sameSite: production ? 'none' : 'lax',
-      path: '/',
-    }
+    const cookieOptions = sessionCookieOptions()
     res.cookie('accessToken', accessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 })
     res.cookie('refreshToken', refreshToken, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 })
   }
   const clearSessionCookies = (res) => {
-    const production = process.env.NODE_ENV === 'production'
-    const cookieOptions = {
-      httpOnly: true,
-      secure: production,
-      sameSite: production ? 'none' : 'lax',
-      path: '/',
-    }
+    const cookieOptions = sessionCookieOptions()
     res.clearCookie('accessToken', cookieOptions)
     res.clearCookie('refreshToken', cookieOptions)
   }
