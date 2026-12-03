@@ -7,6 +7,31 @@ let connectionStartedAt = null
 
 const endedSessions = new WeakSet()
 
+function safeErrorIdentity(error) {
+  return {
+    name: error?.name || 'Error',
+    ...(typeof error?.code === 'string' || typeof error?.code === 'number'
+      ? { code: error.code }
+      : {}),
+    ...(typeof error?.codeName === 'string' ? { codeName: error.codeName } : {}),
+  }
+}
+
+export function getMongoConnectionErrorDetails(error) {
+  const details = safeErrorIdentity(error)
+  if (details.code === undefined) details.code = 'DATABASE_CONNECTION_FAILED'
+  const servers = error?.reason?.servers
+  if (servers instanceof Map) {
+    details.topologyType = error.reason.type || 'unknown'
+    details.serverCount = servers.size
+    details.serverErrors = [...servers.values()]
+      .map((server) => server?.error)
+      .filter(Boolean)
+      .map(safeErrorIdentity)
+  }
+  return details
+}
+
 function buildClientOptions(env) {
   return {
     serverSelectionTimeoutMS: env.MONGODB_SERVER_SELECTION_TIMEOUT_MS,

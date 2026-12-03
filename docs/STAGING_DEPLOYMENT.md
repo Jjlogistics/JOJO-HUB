@@ -74,6 +74,25 @@ simplest way to satisfy the replica-set requirement without self-hosting.
    `session.transaction.test.js` cases pass only on a replica set.
 9. Keep staging and production on separate clusters/users/databases.
 
+### Render `MongoServerSelectionError`
+
+This error means the driver could not find a reachable MongoDB server before
+the selection timeout; it is not enough on its own to identify the cause. Check
+the following without sharing the connection string in logs or support chats:
+
+- Set `MONGODB_URI` and `MONGODB_DATABASE` in the Render service environment;
+  Render does not automatically load the local `backend/.env`.
+- Prefer the Atlas-generated `mongodb+srv://` URI and confirm it targets the
+  intended cluster/database. URL-encode any reserved characters in credentials.
+- Allow the Render service's current outbound IP range in Atlas Network Access.
+  If the range changes, use the host's static outbound IP feature; avoid
+  unrestricted `0.0.0.0/0` access in production.
+- Confirm the Atlas database user has `readWrite` on the database named by
+  `MONGODB_DATABASE`. A role granted on a different database will not work.
+- The backend now logs topology type and safe server error codes without
+  logging hosts, credentials, or the URI. `ETIMEDOUT`/`ECONNREFUSED` points to
+  network reachability; DNS and authentication codes indicate different fixes.
+
 ### Atlas CLI / tooling note
 This environment currently has **no Atlas CLI, no `mongosh`, and no Atlas API
 credentials configured**, so cluster creation and network/user setup must be done

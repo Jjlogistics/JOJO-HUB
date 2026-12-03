@@ -4,7 +4,13 @@ import { fileURLToPath } from 'node:url'
 import cors from 'cors'
 import helmet from 'helmet'
 import { loadEnv } from './config/env.js'
-import { connectDatabase, closeDatabase, getDatabase, isDatabaseConnected } from './config/db.js'
+import {
+  connectDatabase,
+  closeDatabase,
+  getDatabase,
+  isDatabaseConnected,
+  getMongoConnectionErrorDetails,
+} from './config/db.js'
 import cookieParser from 'cookie-parser'
 import { AuthService } from './services/authService.js'
 import { EmailService } from './services/emailService.js'
@@ -488,10 +494,7 @@ export async function start(port, { emailService: suppliedEmailService } = {}) {
     app.use('/api/admin/disputes', adminDisputeLimiter, dbRequiredMiddleware, adminDisputeRouter)
     app.use('/api/admin/payment-transactions', adminPaymentTransactionsLimiter, dbRequiredMiddleware, adminTransactionReconciliationRouter)
   } catch (error) {
-    console.error('Database connection failed', {
-      name: error?.name || 'Error',
-      code: error?.code || 'DATABASE_CONNECTION_FAILED',
-    })
+    console.error('Database connection failed', getMongoConnectionErrorDetails(error))
     // In test mode the suite intentionally exercises the degraded path (routes
     // stay mounted behind dbRequiredMiddleware and /api/health reports 503), so
     // startup continues. Outside tests a required database that cannot be
