@@ -14,9 +14,6 @@ export function resolveFixtureTarget(env = process.env) {
   } catch {
     throw new Error('The validated MongoDB test username could not be decoded.')
   }
-  if (username !== 'jojohub_test_user') {
-    throw new Error('The MongoDB test URI must use the dedicated test database user.')
-  }
   if (config.databaseName !== TEST_DATABASE_NAME ||
     config.host !== env.MONGODB_TEST_EXPECTED_HOST ||
     env.MONGODB_DATABASE === TEST_DATABASE_NAME) {

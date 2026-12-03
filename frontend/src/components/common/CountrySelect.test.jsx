@@ -2,6 +2,8 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import CountrySelect from './CountrySelect'
+import { countries } from '../../data/countries'
+import { getCountries } from 'libphonenumber-js'
 
 function renderCountrySelect(props = {}) {
   const onChange = vi.fn()
@@ -46,6 +48,26 @@ describe('CountrySelect', () => {
     const options = screen.getAllByRole('option')
     expect(options.length).toBeGreaterThan(100)
     expect(screen.getByRole('combobox')).toHaveFocus()
+  })
+
+  it('sorts country names alphabetically without duplicate country codes', async () => {
+    const user = userEvent.setup()
+    const originalCountryOrder = countries.map((country) => country.code)
+    renderCountrySelect()
+    await user.click(screen.getByRole('button'))
+
+    const options = screen.getAllByRole('option')
+    const names = options.map((option) =>
+      option.querySelector('.country-select-option-name').textContent,
+    )
+    const collator = new Intl.Collator('en', { sensitivity: 'base' })
+    const expectedNames = [...names].sort(collator.compare)
+    const ids = options.map((option) => option.id)
+
+    expect(names).toEqual(expectedNames)
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(countries.map((country) => country.code)).toEqual(originalCountryOrder)
+    expect(getCountries().every((code) => originalCountryOrder.includes(code))).toBe(true)
   })
 
   it('selects a country by clicking an option', async () => {
@@ -108,12 +130,12 @@ describe('CountrySelect', () => {
     const user = userEvent.setup()
     const { onChange } = renderCountrySelect()
     await user.click(screen.getByRole('button'))
-    // Move to the second option and select it.
+    const secondCountryCode = screen.getAllByRole('option')[1].id.replace('country-option-', '')
     await user.keyboard('{ArrowDown}')
     await user.keyboard('{Enter}')
     expect(onChange).toHaveBeenCalledTimes(1)
     const selectedCode = onChange.mock.calls[0][0]
-    expect(selectedCode).toBe('CA')
+    expect(selectedCode).toBe(secondCountryCode)
   })
 
   it('closes on Escape and returns focus to the trigger', async () => {

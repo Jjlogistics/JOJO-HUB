@@ -4,7 +4,7 @@ import * as model from '../src/models/ticketModel.js'
 
 test('ticket model validates a complete ticket', () => {
   const result = model.validateTicket({
-    customerId: 'firebase-uid-1',
+    customerId: 'customer-1',
     customerEmail: 'customer@example.com',
     customerName: 'Test Customer',
     category: 'billing',

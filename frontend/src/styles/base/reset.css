@@ -18,11 +18,18 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   color-scheme: light;
+  overflow-x: hidden;
 }
 
 img {
   max-width: 100%;
+  height: auto;
   display: block;
+}
+
+svg {
+  max-width: 100%;
+  height: auto;
 }
 
 a {
@@ -56,6 +63,7 @@ textarea,
 
 #root {
   min-height: 100vh;
+  overflow-x: hidden;
 }
 
 h1,
@@ -70,10 +78,14 @@ h6 {
   line-height: var(--line-height-heading);
   letter-spacing: var(--letter-spacing-tight);
   font-weight: var(--font-weight-bold);
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 p {
   margin: 0;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 small {

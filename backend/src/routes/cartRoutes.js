@@ -1,13 +1,15 @@
 ﻿import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuthMiddleware.js'
 import { createCartController } from '../controllers/cartController.js'
 import { CartService } from '../services/cartService.js'
 
 export function createCartRoutes(db, {
-  authenticate = createFirebaseAuthMiddleware(),
+  authenticate,
   service,
 } = {}) {
+  if (typeof authenticate !== 'function') {
+    throw new Error('authenticate middleware is required for cart routes.')
+  }
   const router = Router()
   const limiter = rateLimit({
     windowMs: 60 * 1000,

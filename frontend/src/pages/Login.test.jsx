@@ -6,9 +6,7 @@ import Login from './Login'
 
 const navigate = vi.hoisted(() => vi.fn())
 const signIn = vi.hoisted(() => vi.fn())
-const signInWithGoogle = vi.hoisted(() => vi.fn())
-const sendEmailVerification = vi.hoisted(() => vi.fn())
-const refreshAuthUser = vi.hoisted(() => vi.fn())
+const resendVerification = vi.hoisted(() => vi.fn())
 
 vi.mock('react-router-dom', async (importOriginal) => {
   const actual = await importOriginal()
@@ -23,9 +21,7 @@ vi.mock('../hooks/useAuth', () => ({
   useAuth: () => ({
     isAuthenticated: false,
     signIn,
-    signInWithGoogle,
-    sendEmailVerification,
-    refreshAuthUser,
+    resendVerification,
   }),
 }))
 
@@ -44,14 +40,12 @@ describe('Login error handling', () => {
   beforeEach(() => {
     navigate.mockClear()
     signIn.mockReset()
-    signInWithGoogle.mockReset()
-    sendEmailVerification.mockReset()
-    refreshAuthUser.mockReset()
+    resendVerification.mockReset()
   })
 
   it('shows the shared credential error for an incorrect password', async () => {
     const user = userEvent.setup()
-    signIn.mockRejectedValue({ code: 'auth/wrong-password' })
+    signIn.mockRejectedValue({ code: 'INVALID_CREDENTIALS' })
 
     render(
       <MemoryRouter>
@@ -67,7 +61,7 @@ describe('Login error handling', () => {
 
   it('shows the same credential error for an unregistered email', async () => {
     const user = userEvent.setup()
-    signIn.mockRejectedValue({ code: 'auth/user-not-found' })
+    signIn.mockRejectedValue({ code: 'INVALID_CREDENTIALS' })
 
     render(
       <MemoryRouter>
@@ -82,7 +76,7 @@ describe('Login error handling', () => {
 
   it('shows the same credential error for invalid login credentials', async () => {
     const user = userEvent.setup()
-    signIn.mockRejectedValue({ code: 'auth/invalid-login-credentials' })
+    signIn.mockRejectedValue({ code: 'INVALID_CREDENTIALS' })
 
     render(
       <MemoryRouter>
@@ -95,19 +89,11 @@ describe('Login error handling', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(CREDENTIAL_ERROR)
   })
 
-  it('shows the shared credential error for the SDK invalid-credential code', async () => {
+  it('shows the shared credential error for invalid credentials', async () => {
     const user = userEvent.setup()
-    // Email Enumeration Protection makes the Firebase SDK
-    // reject with auth/invalid-credential for a wrong
-    // password or an unregistered email.
-    signIn.mockRejectedValue(
-      Object.assign(
-        new Error(
-          'The supplied auth credential is incorrect, malformed or has expired.',
-        ),
-        { code: 'auth/invalid-credential' },
-      ),
-    )
+    signIn.mockRejectedValue(Object.assign(new Error('Invalid credentials.'), {
+      code: 'INVALID_CREDENTIALS',
+    }))
 
     render(
       <MemoryRouter>
@@ -134,7 +120,7 @@ describe('Login error handling', () => {
 
     await signInWith(user, 'not-an-email', 'some-password')
 
-    // Local validation catches the format before Firebase is called.
+    // Local validation catches the format before the API is called.
     expect(signIn).not.toHaveBeenCalled()
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Please enter a valid email address.',
@@ -159,7 +145,7 @@ describe('Login error handling', () => {
 
   it('shows a connection error for network failures', async () => {
     const user = userEvent.setup()
-    signIn.mockRejectedValue({ code: 'auth/network-request-failed' })
+    signIn.mockRejectedValue({ code: 'NETWORK_ERROR' })
 
     render(
       <MemoryRouter>
@@ -174,7 +160,7 @@ describe('Login error handling', () => {
 
   it('asks the user to wait after too many attempts', async () => {
     const user = userEvent.setup()
-    signIn.mockRejectedValue({ code: 'auth/too-many-requests' })
+    signIn.mockRejectedValue({ code: 'TOO_MANY_REQUESTS' })
 
     render(
       <MemoryRouter>
@@ -191,7 +177,7 @@ describe('Login error handling', () => {
 
   it('shows a friendly fallback for unexpected errors without raw details', async () => {
     const user = userEvent.setup()
-    signIn.mockRejectedValue(new Error('Unexpected Firebase failure'))
+    signIn.mockRejectedValue(new Error('Unexpected API failure'))
 
     render(
       <MemoryRouter>
@@ -203,12 +189,37 @@ describe('Login error handling', () => {
 
     const alert = screen.getByRole('alert')
     expect(alert).toHaveTextContent('Something went wrong. Please try again.')
-    expect(alert).not.toHaveTextContent('Unexpected Firebase failure')
+    expect(alert).not.toHaveTextContent('Unexpected API failure')
+  })
+
+  it('offers verification-email resend after an unverified login attempt', async () => {
+    const user = userEvent.setup()
+    signIn.mockRejectedValue({ code: 'EMAIL_NOT_VERIFIED' })
+    resendVerification.mockResolvedValue({})
+
+    render(
+      <MemoryRouter>
+        <Login />
+      </MemoryRouter>,
+    )
+
+    await signInWith(user, 'user@example.com', 'correct-password')
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Verify your email address before signing in.',
+    )
+
+    await user.click(screen.getByRole('button', { name: 'Resend verification email' }))
+    await waitFor(() => {
+      expect(resendVerification).toHaveBeenCalledWith('user@example.com')
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'If an unverified account exists for this address, a verification link has been sent.',
+      )
+    })
   })
 
   it('stops the loading indicator after a failed sign-in', async () => {
     const user = userEvent.setup()
-    signIn.mockRejectedValue({ code: 'auth/wrong-password' })
+    signIn.mockRejectedValue({ code: 'INVALID_CREDENTIALS' })
 
     render(
       <MemoryRouter>
@@ -248,19 +259,19 @@ describe('Login error handling', () => {
 
     resolveSignIn({
       user: {
-        emailVerified: true,
-        providerData: [{ providerId: 'password' }],
+        id: 'customer-1',
+        uid: 'customer-1',
       },
     })
     await waitFor(() => expect(navigate).toHaveBeenCalledWith('/account', { replace: true }))
   })
 
-  it('explains that the email must be verified and offers to resend', async () => {
+  it('allows a verified MongoDB account to sign in', async () => {
     const user = userEvent.setup()
     signIn.mockResolvedValue({
       user: {
-        emailVerified: false,
-        providerData: [{ providerId: 'password' }],
+        id: 'customer-1',
+        uid: 'customer-1',
       },
     })
 
@@ -272,12 +283,6 @@ describe('Login error handling', () => {
 
     await signInWith(user, 'user@example.com', 'some-password')
 
-    expect(
-      screen.getByRole('heading', { name: /Verify your email address/ }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/must be verified|verify your email address before continuing/i)).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Resend verification email' }),
-    ).toBeInTheDocument()
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('/account', { replace: true }))
   })
 })

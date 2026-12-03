@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export function ReviewCard({ review }) {
   const { text, author, rating, date, productName, verifiedPurchase, authorPhoto } = review
@@ -52,16 +53,17 @@ export function ReviewCard({ review }) {
 }
 
 export default function CustomerReviews() {
+  const { t } = useTranslation()
   return (
     <section className="customer-reviews" aria-labelledby="customer-reviews-heading">
       <div className="container">
         <header className="customer-reviews-header">
-          <span className="customer-reviews-eyebrow">CUSTOMER REVIEWS</span>
+          <span className="customer-reviews-eyebrow">{t('home.customerReviewsEyebrow')}</span>
           <h2 id="customer-reviews-heading" className="customer-reviews-heading">
-            What Customers Have to Say
+            {t('home.customerReviewsTitle')}
           </h2>
           <p className="customer-reviews-supporting">
-            Real experiences from JOJO HUB customers will appear here as the community grows.
+            {t('home.customerReviewsText')}
           </p>
         </header>
         <div className="customer-reviews-content">
@@ -70,13 +72,13 @@ export default function CustomerReviews() {
               <MessageCircle size={48} />
             </div>
             <h3 className="customer-reviews-empty-title">
-              Your experience could be featured here.
+              {t('home.customerReviewsEmptyTitle')}
             </h3>
             <p className="customer-reviews-empty-description">
-              After purchasing from JOJO HUB, eligible customers will be able to share their experience and help others shop with confidence.
+              {t('home.customerReviewsEmptyDesc')}
             </p>
             <Link to="/shop" className="customer-reviews-cta">
-              Explore the Shop
+              {t('home.customerReviewsExploreShop')}
             </Link>
           </div>
         </div>

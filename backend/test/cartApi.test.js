@@ -1,24 +1,18 @@
 ﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import express from 'express'
-import { createFirebaseAuthMiddleware } from '../src/middleware/firebaseAuthMiddleware.js'
 import { createCartRoutes } from '../src/routes/cartRoutes.js'
 import { CartService } from '../src/services/cartService.js'
 
-const projectId = 'jojo-hub-sandbox'
-function mockFirebase(uid = 'uid-owner') {
-  const admin = {
-    app: () => ({ name: 'test' }),
-    auth: () => ({
-      async verifyIdToken() {
-        return { uid, aud: projectId, iss: `https://securetoken.google.com/${projectId}`, email: `${uid}@example.com`, email_verified: true }
-      },
-      async getUser() {
-        return { uid, email: `${uid}@example.com`, emailVerified: true, disabled: false, customClaims: {} }
-      },
-    }),
+function authFor(uid = 'uid-owner') {
+  return (req, res, next) => {
+    const header = req.headers.authorization || ''
+    if (!header.startsWith('Bearer ')) {
+      return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required.' } })
+    }
+    req.user = { id: uid, role: 'customer', email: `${uid}@example.com` }
+    next()
   }
-  return { initialize: () => ({ admin, projectId }) }
 }
 
 function publishedProduct(id = 'prod1', overrides = {}) {
@@ -61,7 +55,7 @@ function makeRepos({ cartDocs = [], productDocs = [publishedProduct()] } = {}) {
     },
     carts,
   }
-  const findProduct = (id) => productDocs.find((p) => p && (String(p._id) === String(id) || p.id === id || p.slug === id || p.firebaseProductId === id)) || null
+  const findProduct = (id) => productDocs.find((p) => p && (String(p._id) === String(id) || p.id === id || p.slug === id)) || null
   const productRepo = {
     async findById(id) { return findProduct(id) },
     async findAdminByIdentifier(id) { return findProduct(id) },
@@ -84,7 +78,7 @@ function buildApp({ uid = 'uid-owner', repos, failCart, failProduct, serviceOpti
   const service = new CartService(null, { cartRepository: cartRepo, productRepository: productRepo, ...(serviceOptions || {}) })
   const app = express()
   app.use(express.json())
-  app.use('/api/cart', createCartRoutes(null, { authenticate: createFirebaseAuthMiddleware(mockFirebase(uid)), service }))
+  app.use('/api/cart', createCartRoutes(null, { authenticate: authFor(uid), service }))
   return { app, cartRepo, productRepo, service }
 }
 
@@ -313,7 +307,7 @@ function makeRacyRepo({ cartDocs = [], productDocs = [publishedProduct()] } = {}
     },
     carts,
   }
-  const findProduct = (id) => productDocs.find((p) => p && (String(p._id) === String(id) || p.id === id || p.slug === id || p.firebaseProductId === id)) || null
+  const findProduct = (id) => productDocs.find((p) => p && (String(p._id) === String(id) || p.id === id || p.slug === id)) || null
   const productRepo = {
     products: productDocs,
     async findById(id) { return findProduct(id) ? { ...findProduct(id) } : null },
@@ -326,7 +320,7 @@ function makeService(repos, options) {
   return new CartService(null, { cartRepository: repos.cartRepo, productRepository: repos.productRepo, ...(options || {}) })
 }
 
-const identity = { uid: 'uid-owner', email: 'uid-owner@example.com', emailNormalized: 'uid-owner@example.com', emailVerified: true }
+const identity = { id: 'uid-owner', email: 'uid-owner@example.com' }
 
 // A. Concurrency
 test('concurrency: two simultaneous additions of different products both persist', async () => {

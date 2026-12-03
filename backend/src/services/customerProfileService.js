@@ -1,5 +1,6 @@
 import { getDatabase } from '../config/db.js'
 import { UserRepository } from '../repositories/userRepository.js'
+import { normalizeEmail } from '../utils/emailIdentity.js'
 
 export class CustomerIdentityConflictError extends Error {
   constructor(message = 'This account requires manual review before access can continue.') {
@@ -25,23 +26,19 @@ function cleanDisplayName(value) {
   return trimmed || null
 }
 
-function resolveAuthProvider(firebaseUserRecord) {
-  const ids = Array.isArray(firebaseUserRecord?.providerData)
-    ? firebaseUserRecord.providerData.map((entry) => entry?.providerId).filter(Boolean)
-    : []
-  if (ids.includes('google.com') && ids.includes('password')) return 'mixed'
-  if (ids.includes('google.com')) return 'google'
-  if (ids.includes('password')) return 'password'
-  return 'unknown'
-}
-
 function selectPublicProfile(user) {
   if (!user) return null
   return {
+    id: String(user._id || ''),
     email: user.email || null,
-    displayName: user.displayName || null,
-    authProvider: user.authProvider || 'unknown',
-    emailVerified: user.emailVerified === true,
+    name: user.name || user.displayName || null,
+    displayName: user.displayName || user.name || null,
+    firstName: user.firstName || null,
+    lastName: user.lastName || null,
+    country: user.country || null,
+    phone: user.phone || null,
+    preferredCurrency: user.preferredCurrency || null,
+    authProvider: user.authProvider || 'password',
     profileComplete: user.profileComplete === true,
     createdAt: user.createdAt || null,
     updatedAt: user.updatedAt || null,
@@ -61,113 +58,52 @@ export class CustomerProfileService {
     return this.repository
   }
 
-  async getOrProvision(firebaseIdentity, firebaseUserRecord) {
-    const uid = typeof firebaseIdentity?.uid === 'string' ? firebaseIdentity.uid.trim() : ''
-    const emailNormalized = typeof firebaseIdentity?.emailNormalized === 'string'
-      ? firebaseIdentity.emailNormalized
-      : ''
-    const email = typeof firebaseIdentity?.email === 'string' ? firebaseIdentity.email : null
-    if (!uid || !emailNormalized) {
-      throw new CustomerProfileUnavailableError('Verified Firebase identity is incomplete.')
+  async getOrProvision(identity) {
+    const userId = typeof identity?.id === 'string' ? identity.id.trim() : ''
+    const email = typeof identity?.email === 'string' ? identity.email : null
+    if (!userId) {
+      throw new CustomerProfileUnavailableError('Authenticated identity is incomplete.')
     }
 
     const repository = this.getRepository()
-    const displayName = cleanDisplayName(firebaseUserRecord?.displayName)
-    const authProvider = resolveAuthProvider(firebaseUserRecord)
 
-    let byUid = await repository.findByFirebaseUid(uid)
-    let emailMatches
+    let existing = null
     try {
-      emailMatches = await repository.findAllByEmailNormalized(emailNormalized)
+      existing = await repository.findById(userId)
     } catch (error) {
-      if (error?.code === 'EMAIL_IDENTITY_CONFLICT') throw new CustomerIdentityConflictError()
-      throw error
+      throw new CustomerProfileUnavailableError()
     }
-    if (emailMatches.length > 1) throw new CustomerIdentityConflictError()
-    let byEmail = emailMatches[0] || null
-
-    if (byUid && byEmail && String(byUid._id) !== String(byEmail._id)) {
-      throw new CustomerIdentityConflictError()
-    }
-    if (byUid?.firebaseUid && byUid.firebaseUid !== uid) {
-      throw new CustomerIdentityConflictError()
-    }
-    if (byEmail && byEmail.firebaseUid !== uid) {
-      // Email equality alone is not proof that two identities belong together.
-      throw new CustomerIdentityConflictError()
-    }
-
-    const existing = byUid || byEmail
 
     if (existing) {
-      const updates = {
-        firebaseUid: uid,
-        email: email || existing.email,
-        emailNormalized,
-        emailVerified: true,
-        authProvider: authProvider === 'unknown' ? existing.authProvider || 'unknown' : authProvider,
-        lastFirebaseAuthAt: new Date(),
-      }
-      if (!existing.displayName && displayName) updates.displayName = displayName
-      let updated
-      try {
-        updated = await repository.updateByIdValidated(String(existing._id), updates)
-      } catch (error) {
-        if (error?.code === 'CUSTOMER_PROFILE_CONFLICT' || error?.code === 11000) {
-          throw new CustomerIdentityConflictError()
-        }
-        throw error
-      }
-      return { profile: selectPublicProfile(updated || existing), created: false }
+      return { profile: selectPublicProfile(existing), created: false }
+    }
+
+    // The authenticated user record is missing. Provision a minimal profile
+    // keyed by the authenticated user id so the customer can still access the
+    // storefront. A valid account email is required for profile provisioning.
+    const emailIdentity = normalizeEmail(email)
+    if (!emailIdentity.valid) {
+      throw new CustomerProfileUnavailableError('A valid email is required to provision a profile.')
     }
 
     try {
       const created = await repository.createValidated({
-        firebaseUid: uid,
-        email,
-        emailNormalized,
-        displayName,
-        authProvider,
+        email: emailIdentity.email,
+        emailNormalized: emailIdentity.emailNormalized,
+        name: cleanDisplayName(identity?.name),
+        displayName: cleanDisplayName(identity?.name),
+        authProvider: 'password',
         role: 'customer',
-        emailVerified: true,
         profileComplete: false,
-        lastFirebaseAuthAt: new Date(),
       })
       return { profile: selectPublicProfile(created), created: true }
     } catch (error) {
       if (error?.code === 'CUSTOMER_PROFILE_CONFLICT' || error?.code === 11000) {
-        // Concurrent first-access/create races are safe: re-read and only
-        // return the matching verified UID. Never merge by email.
-        byUid = await repository.findByFirebaseUid(uid)
-        try {
-          emailMatches = await repository.findAllByEmailNormalized(emailNormalized)
-        } catch (lookupError) {
-          if (lookupError?.code === 'EMAIL_IDENTITY_CONFLICT') {
-            throw new CustomerIdentityConflictError()
-          }
-          throw lookupError
-        }
-        if (emailMatches.length > 1) throw new CustomerIdentityConflictError()
-        byEmail = emailMatches[0] || null
-        if (byUid && byEmail && String(byUid._id) !== String(byEmail._id)) {
-          throw new CustomerIdentityConflictError()
-        }
-        if (byEmail && byEmail.firebaseUid !== uid) {
-          throw new CustomerIdentityConflictError()
-        }
-        if (byUid && byUid.firebaseUid === uid &&
-          (!byUid.emailNormalized || byUid.emailNormalized === emailNormalized)) {
-          const updated = await repository.updateByIdValidated(String(byUid._id), {
-            firebaseUid: uid,
-            email: email || byUid.email,
-            emailNormalized,
-            emailVerified: true,
-            lastFirebaseAuthAt: new Date(),
-          })
-          return { profile: selectPublicProfile(updated || byUid), created: false }
-        }
+        // Concurrent provisioning: re-read the now-existing record.
+        const raced = await repository.findById(userId)
+        if (raced) return { profile: selectPublicProfile(raced), created: false }
+        throw new CustomerIdentityConflictError()
       }
-      if (error instanceof CustomerIdentityConflictError) throw error
       throw new CustomerProfileUnavailableError()
     }
   }

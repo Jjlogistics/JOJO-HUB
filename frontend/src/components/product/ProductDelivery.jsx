@@ -1,40 +1,42 @@
 import { Link } from 'react-router-dom'
 import { Truck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export default function ProductDelivery({ deliveryOption }) {
+  const { t } = useTranslation()
   return (
     <section className="product-section product-delivery" aria-labelledby="product-delivery-heading">
       <h2 id="product-delivery-heading" className="product-section-title">
-        Delivery
+        {t('product.deliveryHeading')}
       </h2>
       <ul className="product-delivery-list">
         <li className="product-delivery-item">
           <Truck size={18} aria-hidden="true" />
           <span>
-            Shipping availability and delivery estimates depend on the product, seller and destination.
+            {t('product.shippingAvailability')}
           </span>
         </li>
         {deliveryOption && (
           <>
             <li className="product-delivery-item">
-              <span className="product-delivery-label">Estimated delivery</span>
+              <span className="product-delivery-label">{t('product.estimatedDelivery')}</span>
               <span className="product-delivery-value">{deliveryOption.deliveryTime}</span>
             </li>
             <li className="product-delivery-item">
-              <span className="product-delivery-label">Available destinations</span>
+              <span className="product-delivery-label">{t('product.availableDestinations')}</span>
               <span className="product-delivery-value">{deliveryOption.countries.join(', ')}</span>
             </li>
           </>
         )}
         <li className="product-delivery-item">
           <span>
-            Shipping fees are calculated at checkout after the delivery address is provided.
+            {t('product.shippingAtCheckout')}
           </span>
         </li>
       </ul>
       {deliveryOption && (
         <Link to={deliveryOption.route} className="product-delivery-link">
-          Learn more about special delivery
+          {t('product.learnSpecialDelivery')}
         </Link>
       )}
     </section>

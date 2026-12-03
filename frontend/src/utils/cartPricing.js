@@ -1,14 +1,61 @@
 import { getProductBySlug } from '../data/products'
 import { roundToMinorUnits } from './currency'
-import { getCatalogPrice } from '../data/catalogConfig'
+import { getCatalogAvailability, getCatalogPrice } from '../data/catalogConfig'
 
 // Cart lines are persisted in localStorage, which a
 // customer can edit. Always price a line from the
 // trusted product catalog; fall back to the stored
 // price only when the product no longer exists.
 export function resolveCartLinePrice(item) {
+  if (!item || typeof item !== 'object') return { price: null, currency: null, available: false }
   const product = getProductBySlug(item.productSlug)
-  const price = getCatalogPrice(product, item.selectedVariants || {})
+  const hasStoredProductId = typeof item.productId === 'string' && item.productId.trim().length > 0
+  if (
+    !product ||
+    (hasStoredProductId && item.productId !== product.id) ||
+    item.productSlug !== product.slug ||
+    !Number.isSafeInteger(item.quantity) ||
+    item.quantity < 1 ||
+    item.quantity > 99
+  ) return { price: null, currency: null, available: false }
+
+  let selectedVariants = item.selectedVariants
+  if (!selectedVariants || typeof selectedVariants !== 'object' || Array.isArray(selectedVariants)) {
+    selectedVariants = {}
+  }
+
+  const productVariants = product.variants || []
+  if (getCatalogAvailability(product)?.status === 'out-of-stock') {
+    return { price: null, currency: null, available: false }
+  }
+  const normalizedVariants = { ...selectedVariants }
+  for (const variant of productVariants) {
+    if (variant.status === 'inactive') continue
+    const hasSelection = Object.hasOwn(normalizedVariants, variant.name)
+    if (hasSelection) {
+      const selectedValue = normalizedVariants[variant.name]
+      const option = variant.options?.find((entry) => typeof entry === 'string'
+        ? entry === selectedValue
+        : entry.status !== 'inactive' &&
+          (entry.id === selectedValue || entry.value === selectedValue || entry.label === selectedValue))
+      if (!option) return { price: null, currency: null, available: false }
+      continue
+    }
+    if (variant.required !== false) {
+      return { price: null, currency: null, available: false }
+    }
+    const fallbackOption = (variant.options || []).find((entry) => {
+      if (typeof entry === 'string') return true
+      return entry && entry.status !== 'inactive'
+    })
+    if (fallbackOption !== undefined) {
+      normalizedVariants[variant.name] = typeof fallbackOption === 'string'
+        ? fallbackOption
+        : (fallbackOption.id ?? fallbackOption.value ?? fallbackOption.label)
+    }
+  }
+
+  const price = getCatalogPrice(product, normalizedVariants)
   return price
     ? { price: price.amount, currency: price.currency, available: true }
     : { price: null, currency: null, available: false }

@@ -10,9 +10,9 @@ export function createAdminDisputeRoutes(db,{authenticate=createAdminAuthMiddlew
   const service = disputeService || new DisputeService({disputeRepository:repository})
   const controller = createAdminDisputeController({disputeService:service})
   router.use(authenticate)
-  router.get('/disputes/stats', requirePermission('disputes:read'), controller.stats)
-  router.get('/disputes', requirePermission('disputes:read'), controller.list)
-  router.get('/disputes/:id', requirePermission('disputes:read'), controller.get)
-  router.patch('/disputes/:id', requirePermission('disputes:write'), controller.update)
+  router.get('/stats', requirePermission('disputes:read'), controller.stats)
+  router.get('/', requirePermission('disputes:read'), controller.list)
+  router.get('/:id', requirePermission('disputes:read'), controller.get)
+  router.patch('/:id', requirePermission('disputes:write'), controller.update)
   return router
 }

@@ -18,13 +18,13 @@ function mockResponse() {
 }
 
 test('liveness returns 200 without touching the database', async () => {
-  let pingCalled = false
+  let probeCalled = false
   const controller = createHealthController({
     isDatabaseConnected: () => {
       throw new Error('liveness must not check the database flag')
     },
-    pingDatabase: async () => {
-      pingCalled = true
+    checkDatabaseAccess: async () => {
+      probeCalled = true
     },
     now: () => new Date('2026-11-21T00:00:00.000Z'),
   })
@@ -32,15 +32,15 @@ test('liveness returns 200 without touching the database', async () => {
   await controller.livenessCheck({}, response)
   assert.equal(response.statusCode, 200)
   assert.equal(response.body.status, 'ok')
-  assert.equal(pingCalled, false)
+  assert.equal(probeCalled, false)
 })
 
 test('readiness reports 503 disconnected when the database was never connected', async () => {
-  let pingCalled = false
+  let probeCalled = false
   const controller = createHealthController({
     isDatabaseConnected: () => false,
-    pingDatabase: async () => {
-      pingCalled = true
+    checkDatabaseAccess: async () => {
+      probeCalled = true
     },
   })
   const response = mockResponse()
@@ -48,13 +48,13 @@ test('readiness reports 503 disconnected when the database was never connected',
   assert.equal(response.statusCode, 503)
   assert.equal(response.body.status, 'degraded')
   assert.equal(response.body.database, 'disconnected')
-  assert.equal(pingCalled, false)
+  assert.equal(probeCalled, false)
 })
 
-test('readiness returns 200 connected when an active ping succeeds', async () => {
+test('readiness returns 200 connected when database access checks succeed', async () => {
   const controller = createHealthController({
     isDatabaseConnected: () => true,
-    pingDatabase: async () => true,
+    checkDatabaseAccess: async () => true,
   })
   const response = mockResponse()
   await controller.healthCheck({}, response)
@@ -63,28 +63,28 @@ test('readiness returns 200 connected when an active ping succeeds', async () =>
   assert.equal(response.body.database, 'connected')
 })
 
-test('readiness reports 503 unreachable when an active ping rejects after startup', async () => {
+test('readiness reports 503 unavailable when database access checks fail after startup', async () => {
   const controller = createHealthController({
     isDatabaseConnected: () => true,
-    pingDatabase: async () => {
-      throw new Error('connection lost')
+    checkDatabaseAccess: async () => {
+      throw Object.assign(new Error('read permission denied'), { code: 8000 })
     },
   })
   const response = mockResponse()
   await controller.healthCheck({}, response)
   assert.equal(response.statusCode, 503)
   assert.equal(response.body.status, 'degraded')
-  assert.equal(response.body.database, 'unreachable')
+  assert.equal(response.body.database, 'unavailable')
 })
 
-test('readiness reports 503 unreachable when an active ping hangs past the probe timeout', async () => {
+test('readiness reports 503 unavailable when an access check hangs past the probe timeout', async () => {
   const controller = createHealthController({
     isDatabaseConnected: () => true,
-    pingDatabase: () => new Promise(() => {}),
+    checkDatabaseAccess: () => new Promise(() => {}),
     probeTimeoutMs: 10,
   })
   const response = mockResponse()
   await controller.healthCheck({}, response)
   assert.equal(response.statusCode, 503)
-  assert.equal(response.body.database, 'unreachable')
+  assert.equal(response.body.database, 'unavailable')
 })

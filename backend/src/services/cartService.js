@@ -55,8 +55,8 @@ const ITEM_ISSUE = {
   PRICE_CHANGED: 'PRICE_CHANGED',
 }
 
-function requireUid(firebaseIdentity) {
-  const uid = typeof firebaseIdentity?.uid === 'string' ? firebaseIdentity.uid.trim() : ''
+function requireUid(identity) {
+  const uid = typeof identity?.id === 'string' ? identity.id.trim() : ''
   if (!uid) throw new CartValidationError('Authentication is required.', 'AUTHENTICATION_REQUIRED', 401)
   return uid
 }
@@ -91,7 +91,6 @@ function canonicalProductId(product) {
   const projected = toPublicProductProjection(product)
   if (projected?.id) return String(projected.id)
   if (product?.id) return String(product.id)
-  if (product?.firebaseProductId) return String(product.firebaseProductId)
   if (product?._id) return String(product._id)
   if (product?.slug) return String(product.slug)
   return null
@@ -397,8 +396,8 @@ export class CartService {
     throw new CartConflictError('Cart was updated by another request. Please retry.')
   }
 
-  async getCart(firebaseIdentity) {
-    const uid = requireUid(firebaseIdentity)
+  async getCart(customerIdentity) {
+    const uid = requireUid(customerIdentity)
     const repo = this.getCartRepository()
     for (let attempt = 0; attempt <= this.maxReconcileRetries; attempt++) {
       let cart = await this._loadCart(uid)
@@ -438,8 +437,8 @@ export class CartService {
     throw new CartConflictError('Cart was updated by another request. Please retry.')
   }
 
-  async addItem(firebaseIdentity, body) {
-    const uid = requireUid(firebaseIdentity)
+  async addItem(customerIdentity, body) {
+    const uid = requireUid(customerIdentity)
     assertNoUnexpectedFields(body, new Set(['productId', 'quantity', 'selectedVariants', 'personalization']))
     const requestedId = parseProductId(body?.productId)
     const quantity = parseQuantity(body?.quantity)
@@ -474,8 +473,8 @@ export class CartService {
     }
   }
 
-  async updateItem(firebaseIdentity, productIdParam, body) {
-    const uid = requireUid(firebaseIdentity)
+  async updateItem(customerIdentity, productIdParam, body) {
+    const uid = requireUid(customerIdentity)
     const requestedId = parseProductId(productIdParam)
     assertNoUnexpectedFields(body, new Set(['quantity']))
     const quantity = parseQuantity(body?.quantity)
@@ -513,8 +512,8 @@ export class CartService {
     }
   }
 
-  async removeItem(firebaseIdentity, productIdParam) {
-    const uid = requireUid(firebaseIdentity)
+  async removeItem(customerIdentity, productIdParam) {
+    const uid = requireUid(customerIdentity)
     const requestedId = parseProductId(productIdParam)
     return {
       data: await this._commitMutation(uid, async (base) => {
@@ -533,8 +532,8 @@ export class CartService {
     }
   }
 
-  async mergeCart(firebaseIdentity, idempotencyHeader, body) {
-    const uid = requireUid(firebaseIdentity)
+  async mergeCart(customerIdentity, idempotencyHeader, body) {
+    const uid = requireUid(customerIdentity)
     const operationId = parseIdempotencyKey(idempotencyHeader)
     assertNoUnexpectedFields(body, new Set(['items']))
     if (!Array.isArray(body.items)) {
@@ -718,8 +717,8 @@ export class CartService {
     throw new CartConflictError('Cart was updated by another request. Please retry.')
   }
 
-  async clearCart(firebaseIdentity) {
-    const uid = requireUid(firebaseIdentity)
+  async clearCart(customerIdentity) {
+    const uid = requireUid(customerIdentity)
     return {
       data: await this._commitMutation(uid, async () => []),
     }

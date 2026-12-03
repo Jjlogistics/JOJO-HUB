@@ -2,7 +2,14 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Router } from 'express'
 import jwt from 'jsonwebtoken'
-import { connectTestDb, cleanupTestUsers, generateIdentity, startBackend, createClient } from './authHarness.js'
+import {
+  connectTestDb,
+  cleanupTestUsers,
+  generateIdentity,
+  startBackend,
+  createClient,
+  verifyTestEmail,
+} from './authHarness.js'
 import { requireAdmin } from '../src/middleware/authMiddleware.js'
 import { notFoundHandler, errorHandler } from '../src/middleware/errorHandler.js'
 
@@ -60,6 +67,7 @@ test('authenticated customers receive 403 on admin route', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password }) })
   const res = await clientHttp.request('/api/test/admin-only')
@@ -75,6 +83,7 @@ test('authenticated administrators are allowed access', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password }) })
 

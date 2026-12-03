@@ -57,6 +57,7 @@ jobs:
       MONGODB_TEST_EXPECTED_HOST: 127.0.0.1
       JWT_SECRET: ci-only-jwt-secret-value-at-least-32-characters-long
       JWT_REFRESH_SECRET: ci-only-refresh-secret-value-at-least-32-characters-long
+      CORS_ORIGIN: http://localhost:5173
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

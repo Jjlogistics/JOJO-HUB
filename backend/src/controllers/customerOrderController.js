@@ -30,7 +30,7 @@ export function createCustomerOrderController({ orderRepository } = {}) {
   return {
     async list(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }
@@ -61,7 +61,7 @@ export function createCustomerOrderController({ orderRepository } = {}) {
 
     async get(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }

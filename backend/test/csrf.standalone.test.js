@@ -123,6 +123,22 @@ test('CSRF: login remains CSRF-token-exempt but requires valid origin', async ()
   assert.equal(res.statusCode, 200)
 })
 
+test('CSRF: administrator login is token-exempt but requires a valid origin', () => {
+  const previousOrigin = process.env.CORS_ORIGIN
+  process.env.CORS_ORIGIN = VALID_ORIGIN
+  const req = makeRequest('POST', '/api/admin/auth/login', { origin: VALID_ORIGIN }, {})
+  const res = makeResponse()
+  let passed = false
+  try {
+    csrfMiddleware(req, res, () => { passed = true })
+  } finally {
+    if (previousOrigin === undefined) delete process.env.CORS_ORIGIN
+    else process.env.CORS_ORIGIN = previousOrigin
+  }
+  assert.equal(passed, true)
+  assert.equal(res.statusCode, 200)
+})
+
 test('CSRF: refresh requires valid CSRF token', async () => {
   const req = makeRequest('POST', '/api/auth/refresh', { origin: VALID_ORIGIN, 'x-csrf-token': 'abc123' }, { csrfToken: 'abc123' })
   const res = await runMiddleware(VALID_ORIGIN, req)

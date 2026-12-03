@@ -11,11 +11,11 @@ function errorResponse(res, status, code, message) {
 export function createCustomerProfileController(service = new CustomerProfileService()) {
   return {
     async me(req, res) {
-      if (!req.firebaseIdentity?.uid) {
+      if (!req.user?.id) {
         return errorResponse(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
       }
       try {
-        const result = await service.getOrProvision(req.firebaseIdentity, req.firebaseUserRecord)
+        const result = await service.getOrProvision(req.user)
         return res.status(result.created ? 201 : 200).json({
           data: result.profile,
           meta: { created: result.created },

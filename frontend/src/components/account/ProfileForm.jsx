@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import CountrySelect from '../common/CountrySelect'
 import { useCurrency } from '../../hooks/useCurrency'
 import {
@@ -28,6 +29,7 @@ export default function ProfileForm({
   onSubmit,
   onCancel,
 }) {
+  const { t } = useTranslation()
   const [values, setValues] = useState(() => ({
     ...INITIAL_VALUES,
     ...initialValues,
@@ -57,7 +59,7 @@ export default function ProfileForm({
       // Revalidate the number against the new country while
       // keeping the entered digits untouched.
       if (values.phone.trim()) {
-        const phoneError = validatePhoneForCountry(values.phone, countryCode)
+        const phoneError = validatePhoneForCountry(values.phone, countryCode, t)
         if (phoneError) {
           next.phone = phoneError
         } else {
@@ -71,20 +73,14 @@ export default function ProfileForm({
   function validate() {
     const nextErrors = {}
 
-    if (!values.firstName.trim()) {
-      nextErrors.firstName = 'First name is required.'
-    }
-    if (!values.lastName.trim()) {
-      nextErrors.lastName = 'Last name is required.'
-    }
     if (!values.country) {
-      nextErrors.country = 'Please select your country.'
+      nextErrors.country = t('validation.countryRequired')
     }
     if (!isSupportedCurrency(values.preferredCurrency)) {
-      nextErrors.preferredCurrency = 'Please select a valid currency.'
+      nextErrors.preferredCurrency = t('validation.preferredCurrencyInvalid')
     }
 
-    const phoneError = validatePhoneForCountry(values.phone, values.country)
+    const phoneError = validatePhoneForCountry(values.phone, values.country, t)
     if (phoneError) {
       nextErrors.phone = phoneError
     }
@@ -105,62 +101,46 @@ export default function ProfileForm({
       return
     }
 
+    const editableValues = { ...values }
+    delete editableValues.firstName
+    delete editableValues.lastName
     onSubmit({
-      ...values,
+      ...editableValues,
       // Store the number in international (E.164) format.
       phone: toInternationalPhone(values.phone, values.country),
     })
   }
 
-  const textFields = [
-    { name: 'firstName', label: 'First Name', autoComplete: 'given-name', layout: 'half' },
-    { name: 'lastName', label: 'Last Name', autoComplete: 'family-name', layout: 'half' },
-  ]
-
   const currencyHint =
     rateStatus === 'unavailable'
-      ? 'Prices are shown in their original currency until verified exchange rates are available.'
+      ? t('account.currencyHintUnavailable')
       : rateStatus === 'stale'
-        ? 'Exchange rates may be out of date.'
-        : 'Prices across the store are shown in this currency.'
+        ? t('account.currencyHintStale')
+        : t('account.currencyHintActive')
 
   return (
     <form className="profile-form" onSubmit={handleSubmit} noValidate>
       <div className="profile-form-grid">
-        {textFields.map((field) => (
-          <div
-            key={field.name}
-            className={`field-group profile-field profile-field--${field.layout}`}
+        <div className="field-group profile-field profile-field--full">
+          <span className="form-label" id="profile-customer-name-label">
+            {t('account.customerName')}
+          </span>
+          <output
+            className="input profile-read-only-value"
+            aria-labelledby="profile-customer-name-label"
+            data-testid="profile-customer-name"
           >
-            <label htmlFor={`profile-${field.name}`} className="form-label">
-              {field.label}
-              <span className="product-required" aria-hidden="true"> *</span>
-            </label>
-            <input
-              id={`profile-${field.name}`}
-              type="text"
-              className="input"
-              value={values[field.name]}
-              onChange={(event) => updateField(field.name, event.target.value)}
-              autoComplete={field.autoComplete}
-              aria-invalid={errors[field.name] ? 'true' : 'false'}
-              aria-describedby={errors[field.name] ? `profile-error-${field.name}` : undefined}
-              ref={(element) => {
-                fieldRefs.current[field.name] = element
-              }}
-            />
-            {errors[field.name] && (
-              <p className="form-error" id={`profile-error-${field.name}`} role="alert">
-                {errors[field.name]}
-              </p>
-            )}
-          </div>
-        ))}
+            {[values.firstName, values.lastName].filter(Boolean).join(' ') || t('common.notProvided')}
+          </output>
+          <p className="form-helper">
+            {t('account.customerNameHelper')}
+          </p>
+        </div>
 
         <div className="profile-field profile-field--half">
           <CountrySelect
             id="profile-country"
-            label="Country"
+            label={t('auth.country')}
             value={values.country}
             onChange={handleCountryChange}
             error={errors.country}
@@ -172,7 +152,7 @@ export default function ProfileForm({
 
         <div className="field-group profile-field profile-field--half">
           <label htmlFor="profile-phone" className="form-label">
-            Phone Number
+            {t('auth.phoneNumber')}
             <span className="product-required" aria-hidden="true"> *</span>
           </label>
           <span className="phone-input-wrapper">
@@ -205,7 +185,7 @@ export default function ProfileForm({
 
         <div className="field-group profile-field profile-field--half">
           <label htmlFor="profile-currency" className="form-label">
-            Preferred Currency
+            {t('account.displayCurrency')}
           </label>
           <select
             id="profile-currency"
@@ -252,7 +232,7 @@ export default function ProfileForm({
           className={`btn btn-primary${isSaving ? ' btn-loading' : ''}`}
           disabled={isSaving}
         >
-          {isSaving ? 'Saving…' : 'Save Changes'}
+          {isSaving ? t('account.saving') : t('account.saveChanges')}
         </button>
         {onCancel && (
           <button
@@ -261,7 +241,7 @@ export default function ProfileForm({
             onClick={onCancel}
             disabled={isSaving}
           >
-            Cancel
+            {t('common.cancel')}
           </button>
         )}
       </div>

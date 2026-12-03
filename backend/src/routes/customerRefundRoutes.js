@@ -1,17 +1,19 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuthMiddleware.js'
 import { createCustomerRefundController } from '../controllers/customerRefundController.js'
 import { RefundRepository } from '../repositories/refundRepository.js'
 import { RefundService } from '../services/refundService.js'
 import { OrderRepository } from '../repositories/orderRepository.js'
 
 export function createCustomerRefundRoutes(db, {
-  authenticate = createFirebaseAuthMiddleware(),
+  authenticate,
   refundRepository,
   refundService,
   orderRepository,
 } = {}) {
+  if (typeof authenticate !== 'function') {
+    throw new Error('authenticate middleware is required for customer refund routes.')
+  }
   const router = Router()
   const limiter = rateLimit({
     windowMs: 60 * 1000,
@@ -30,10 +32,10 @@ export function createCustomerRefundRoutes(db, {
 
   router.use(limiter, authenticate)
 
-  router.get('/refunds/eligible-orders', controller.getEligibleOrders)
-  router.post('/refunds', controller.create)
-  router.get('/refunds', controller.list)
-  router.get('/refunds/:id', controller.get)
+  router.get('/eligible-orders', controller.getEligibleOrders)
+  router.post('/', controller.create)
+  router.get('/', controller.list)
+  router.get('/:id', controller.get)
 
   return router
 }

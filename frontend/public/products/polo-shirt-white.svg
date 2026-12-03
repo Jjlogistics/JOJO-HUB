@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" fill="none">
+  <rect width="400" height="400" fill="#f5f5f5"/>
+  <!-- Polo shirt body -->
+  <path d="M100 100 L300 100 L320 140 L320 300 L80 300 L80 140 Z" fill="#ffffff" stroke="#d0d0d0" stroke-width="2"/>
+  <!-- Collar -->
+  <path d="M150 100 L250 100 L235 125 L165 125 Z" fill="#ffffff" stroke="#d0d0d0" stroke-width="2"/>
+  <path d="M180 105 L220 105 L210 120 L190 120 Z" fill="#e0e0e0"/>
+  <!-- Sleeves -->
+  <path d="M80 130 L60 150 L100 180 L100 140 Z" fill="#ffffff" stroke="#d0d0d0" stroke-width="2"/>
+  <path d="M320 130 L340 150 L300 180 L300 140 Z" fill="#ffffff" stroke="#d0d0d0" stroke-width="2"/>
+  <!-- Placket -->
+  <path d="M190 105 L190 160 L210 160 L210 105 Z" fill="#e0e0e0"/>
+  <!-- Buttons -->
+  <circle cx="200" cy="120" r="5" fill="#c0c0c0"/>
+  <circle cx="200" cy="135" r="5" fill="#c0c0c0"/>
+  <circle cx="200" cy="150" r="5" fill="#c0c0c0"/>
+  <!-- Subtle fabric texture lines -->
+  <g stroke="#e8e8e8" stroke-width="0.5" opacity="0.5">
+    <line x1="110" y1="150" x2="290" y2="150"/>
+    <line x1="110" y1="170" x2="290" y2="170"/>
+    <line x1="110" y1="190" x2="290" y2="190"/>
+    <line x1="110" y1="210" x2="290" y2="210"/>
+    <line x1="110" y1="230" x2="290" y2="230"/>
+    <line x1="110" y1="250" x2="290" y2="250"/>
+    <line x1="110" y1="270" x2="290" y2="270"/>
+  </g>
+</svg>

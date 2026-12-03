@@ -3,17 +3,23 @@ import { Lock } from 'lucide-react'
 import { useAuth } from '../../hooks/useAuth'
 
 export default function RequireAuth({ children }) {
-  const { isAuthenticated, loading } = useAuth()
+  const {
+    isAuthenticated,
+    loading,
+    customerProfileLoading,
+    customerProfileError,
+    refreshCustomerProfile,
+  } = useAuth()
   const location = useLocation()
 
   if (loading) {
     return (
-      <main className="auth-gate-page">
+      <div className="auth-gate-page">
         <div className="auth-loading-panel" role="status">
           <span className="auth-spinner" aria-hidden="true" />
           <span>Loading…</span>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -21,7 +27,7 @@ export default function RequireAuth({ children }) {
     const redirect = encodeURIComponent(location.pathname + location.search)
 
     return (
-      <main className="auth-gate-page">
+      <div className="auth-gate-page">
         <section
           className="auth-required-card"
           aria-labelledby="auth-required-heading"
@@ -38,7 +44,34 @@ export default function RequireAuth({ children }) {
             Sign In
           </Link>
         </section>
-      </main>
+      </div>
+    )
+  }
+
+  if (customerProfileLoading) {
+    return (
+      <div className="auth-gate-page">
+        <div className="auth-loading-panel" role="status">
+          <span className="auth-spinner" aria-hidden="true" />
+          <span>Checking your account profile…</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (customerProfileError) {
+    return (
+      <div className="auth-gate-page">
+        <section className="auth-required-card" role="alert">
+          <h1>Account profile unavailable</h1>
+          <p>{customerProfileError.message}</p>
+          {customerProfileError.code !== 'CUSTOMER_IDENTITY_CONFLICT' && (
+            <button type="button" className="btn btn-primary" onClick={refreshCustomerProfile}>
+              Retry
+            </button>
+          )}
+        </section>
+      </div>
     )
   }
 

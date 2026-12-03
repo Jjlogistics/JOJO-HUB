@@ -1,14 +1,13 @@
-import { Truck } from 'lucide-react'
-import { useCurrency } from '../../hooks/useCurrency'
-import CurrencyNotice from '../common/CurrencyNotice'
-import {
-  FLAT_SHIPPING_FEE,
-  FLAT_SHIPPING_CURRENCY,
-} from '../../config/delivery'
+import { Clock, Truck } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { getStandardDeliveryEstimate } from '../../utils/deliveryEstimate'
 
-export default function ShippingStatus({ evaluation, country }) {
-  const { formatPrice } = useCurrency()
-  const destinationName = country?.name || 'your destination'
+export default function ShippingStatus({ evaluation, country, hasSpecialDelivery = false }) {
+  const { t } = useTranslation()
+  const destinationName = country?.name || t('common.notProvided')
+  const destinationCode = country?.code || country?.name || ''
+  const estimate = destinationCode ? getStandardDeliveryEstimate(destinationCode) : null
+  const isUSA = estimate === '7–10 business days'
 
   return (
     <section
@@ -17,7 +16,7 @@ export default function ShippingStatus({ evaluation, country }) {
     >
       <h2 id="checkout-shipping-heading" className="checkout-section-title">
         <Truck size={19} aria-hidden="true" />
-        Shipping
+        {t('checkout.shipping')}
       </h2>
 
       {evaluation.stage === 'idle' && (
@@ -25,12 +24,10 @@ export default function ShippingStatus({ evaluation, country }) {
           <Truck size={20} className="checkout-shipping-icon" aria-hidden="true" />
           <div className="checkout-shipping-state-text">
             <p className="checkout-shipping-state-title">
-              Calculated after delivery address
+              {t('checkout.shippingCalculated')}
             </p>
             <p className="checkout-shipping-state-note">
-              Shipping availability, methods, estimates, and costs depend on the
-              product, seller, and destination. No shipping charge is applied
-              before your delivery address is provided.
+              {t('checkout.shippingNote')}
             </p>
           </div>
         </div>
@@ -38,7 +35,7 @@ export default function ShippingStatus({ evaluation, country }) {
 
       {evaluation.stage === 'evaluating' && (
         <p className="checkout-shipping-state-title" role="status">
-          Evaluating delivery options…
+          {t('checkout.shippingEvaluating')}
         </p>
       )}
 
@@ -47,16 +44,23 @@ export default function ShippingStatus({ evaluation, country }) {
           <Truck size={20} className="checkout-shipping-icon" aria-hidden="true" />
           <div className="checkout-shipping-state-text">
             <p className="checkout-shipping-state-title">
-              Shipping to {destinationName}
+              {t('checkout.shippingTo', { destination: destinationName })}
             </p>
             <p className="checkout-shipping-state-note">
-              Flat shipping fee:{' '}
-              {formatPrice(FLAT_SHIPPING_FEE, FLAT_SHIPPING_CURRENCY).text}
-              . The fee is applied to your order total above.
-              Delivery methods and estimates for{' '}
-              {destinationName} are confirmed before payment.
+              {t('checkout.shippingFeeNote')}
             </p>
-            <CurrencyNotice sourceCurrency={FLAT_SHIPPING_CURRENCY} />
+            {estimate && !hasSpecialDelivery && (
+              <p className="checkout-shipping-state-note" role="status">
+                <Clock size={14} aria-hidden="true" />{' '}
+                {t('checkout.standardDeliveryEstimateLabel')}{' '}
+                {isUSA ? t('checkout.deliveryEstimateUsa') : t('checkout.deliveryEstimateOutsideUsa')}
+              </p>
+            )}
+            {hasSpecialDelivery && (
+              <p className="checkout-shipping-state-note">
+                {t('checkout.specialDeliveryEstimateNote')}
+              </p>
+            )}
           </div>
         </div>
       )}

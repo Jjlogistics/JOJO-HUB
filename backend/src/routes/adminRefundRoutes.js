@@ -10,9 +10,9 @@ export function createAdminRefundRoutes(db,{authenticate=createAdminAuthMiddlewa
   const service = refundService || new RefundService({refundRepository:repository,activityLogService})
   const controller = createAdminRefundController({refundService:service})
   router.use(authenticate)
-  router.get('/refunds/stats', requirePermission('refunds:read'), controller.stats)
-  router.get('/refunds', requirePermission('refunds:read'), controller.list)
-  router.get('/refunds/:id', requirePermission('refunds:read'), controller.get)
-  router.patch('/refunds/:id/status', requirePermission('refunds:write'), controller.updateStatus)
+  router.get('/stats', requirePermission('refunds:read'), controller.stats)
+  router.get('/', requirePermission('refunds:read'), controller.list)
+  router.get('/:id', requirePermission('refunds:read'), controller.get)
+  router.patch('/:id/status', requirePermission('refunds:write'), controller.updateStatus)
   return router
 }

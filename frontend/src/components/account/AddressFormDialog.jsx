@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import CountrySelect from '../common/CountrySelect'
 import {
   getDialingCode,
@@ -22,12 +23,13 @@ export default function AddressFormDialog({
   onSubmit,
   onClose,
 }) {
+  const { t } = useTranslation()
   const isEdit = Boolean(address)
   const [values, setValues] = useState(() => ({
     ...EMPTY_ADDRESS_VALUES,
     ...(address
       ? {
-          label: address.label || 'Other',
+          label: address.label || t('account.addressLabelOther'),
           firstName: address.firstName || '',
           lastName: address.lastName || '',
           phone: toNationalInput(address.phone, address.country),
@@ -104,7 +106,7 @@ export default function AddressFormDialog({
       // Revalidate the number against the new country while
       // keeping the entered digits untouched.
       if (values.phone.trim()) {
-        const phoneError = validatePhoneForCountry(values.phone, countryCode)
+        const phoneError = validatePhoneForCountry(values.phone, countryCode, t)
         if (phoneError) {
           next.phone = phoneError
         } else {
@@ -121,6 +123,7 @@ export default function AddressFormDialog({
     const validationErrors = validateAddressFields(values, {
       stateLabel,
       postalLabel,
+      t,
     })
     setErrors(validationErrors)
 
@@ -153,11 +156,11 @@ export default function AddressFormDialog({
   }
 
   const textFields = [
-    { name: 'firstName', label: 'First Name', autoComplete: 'given-name', layout: 'half' },
-    { name: 'lastName', label: 'Last Name', autoComplete: 'family-name', layout: 'half' },
-    { name: 'streetAddress', label: 'Street Address', autoComplete: 'street-address', layout: 'full' },
-    { name: 'apartment', label: 'Apartment / Unit / Suite', autoComplete: 'address-line2', layout: 'full', optional: true },
-    { name: 'city', label: 'City', autoComplete: 'address-level2', layout: 'half' },
+    { name: 'firstName', label: t('auth.firstName'), autoComplete: 'given-name', layout: 'half' },
+    { name: 'lastName', label: t('auth.lastName'), autoComplete: 'family-name', layout: 'half' },
+    { name: 'streetAddress', label: t('home.streetAddress'), autoComplete: 'street-address', layout: 'full' },
+    { name: 'apartment', label: t('home.apartment'), autoComplete: 'address-line2', layout: 'full', optional: true },
+    { name: 'city', label: t('home.city'), autoComplete: 'address-level2', layout: 'half' },
     { name: 'stateRegion', label: stateLabel, autoComplete: 'address-level1', layout: 'half' },
     { name: 'postalCode', label: postalLabel, autoComplete: 'postal-code', layout: 'half' },
   ]
@@ -183,14 +186,14 @@ export default function AddressFormDialog({
       >
         <header className="dialog-header">
           <h2 id="address-form-title" className="dialog-title">
-            {isEdit ? 'Edit Address' : 'Add Address'}
+            {isEdit ? t('account.editAddress') : t('account.addAddress')}
           </h2>
           <button
             type="button"
             className="dialog-close"
             onClick={onClose}
             disabled={isSubmitting}
-            aria-label="Close dialog"
+            aria-label={t('common.close')}
           >
             <X size={18} aria-hidden="true" />
           </button>
@@ -199,7 +202,7 @@ export default function AddressFormDialog({
         <form className="address-form" onSubmit={handleSubmit} noValidate>
           <div className="field-group">
             <label htmlFor="address-label" className="form-label">
-              Label
+              {t('account.addressLabel')}
               <span className="product-required" aria-hidden="true"> *</span>
             </label>
             <select
@@ -211,16 +214,16 @@ export default function AddressFormDialog({
                 fieldRefs.current.label = element
               }}
             >
-              <option value="Home">Home</option>
-              <option value="Work">Work</option>
-              <option value="Other">Other</option>
+              <option value="Home">{t('account.addressLabelHome')}</option>
+              <option value="Work">{t('account.addressLabelWork')}</option>
+              <option value="Other">{t('account.addressLabelOther')}</option>
             </select>
           </div>
 
           <div className="address-form-grid">
             <div className="field-group address-form-field address-form-field--half">
               <label htmlFor="address-firstName" className="form-label">
-                First Name
+                {t('auth.firstName')}
                 <span className="product-required" aria-hidden="true"> *</span>
               </label>
               <input
@@ -245,7 +248,7 @@ export default function AddressFormDialog({
 
             <div className="field-group address-form-field address-form-field--half">
               <label htmlFor="address-lastName" className="form-label">
-                Last Name
+                {t('auth.lastName')}
                 <span className="product-required" aria-hidden="true"> *</span>
               </label>
               <input
@@ -282,8 +285,8 @@ export default function AddressFormDialog({
             </div>
 
             <div className="field-group address-form-field address-form-field--half">
-              <label htmlFor="address-phone" className="form-label">
-                Phone Number
+          <label htmlFor="address-phone" className="form-label">
+            {t('auth.phoneNumber')}
                 <span className="product-required" aria-hidden="true"> *</span>
               </label>
               <span className="phone-input-wrapper">
@@ -321,7 +324,7 @@ export default function AddressFormDialog({
                 <label htmlFor={`address-${field.name}`} className="form-label">
                   {field.label}
                   {field.optional ? (
-                    <span className="form-optional"> (optional)</span>
+                    <span className="form-optional"> {t('common.optional')}</span>
                   ) : (
                     <span className="product-required" aria-hidden="true"> *</span>
                   )}
@@ -361,28 +364,28 @@ export default function AddressFormDialog({
               checked={isDefault}
               onChange={(event) => setIsDefault(event.target.checked)}
             />
-            <span>Set as my default delivery address</span>
+            <span>{t('account.setDefaultAddressLabel')}</span>
           </label>
 
           <div className="dialog-actions">
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={onClose}
-              disabled={isSubmitting}
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              className={`btn btn-primary${isSubmitting ? ' btn-loading' : ''}`}
-              disabled={isSubmitting}
-            >
-              {isSubmitting
-                ? 'Saving…'
-                : isEdit
-                  ? 'Save Changes'
-                  : 'Save Address'}
+            onClick={onClose}
+            disabled={isSubmitting}
+          >
+            {t('common.cancel')}
+          </button>
+          <button
+            type="submit"
+            className={`btn btn-primary${isSubmitting ? ' btn-loading' : ''}`}
+            disabled={isSubmitting}
+          >
+            {isSubmitting
+              ? t('account.saving')
+              : isEdit
+                ? t('account.saveChanges')
+                : t('account.saveAddress')}
             </button>
           </div>
         </form>

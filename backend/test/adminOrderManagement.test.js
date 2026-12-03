@@ -13,8 +13,8 @@ function mockResponse() {
   }
 }
 
-function mockReq({ query = {}, params = {}, body = {}, admin = { id: 'admin1', email: 'admin@example.com' }, firebaseIdentity } = {}) {
-  return { query, params, body, admin, firebaseIdentity, ip: '127.0.0.1', get: () => 'test-agent' }
+function mockReq({ query = {}, params = {}, body = {}, admin = { id: 'admin1', email: 'admin@example.com' }, user } = {}) {
+  return { query, params, body, admin, user, ip: '127.0.0.1', get: () => 'test-agent' }
 }
 
 // A capturing repository that records the filter passed to find() and returns
@@ -42,7 +42,7 @@ test('admin order search matches order number and resolves customer email', asyn
   const userRepository = {
     collection: {
       find() {
-        return { limit() { return { async toArray() { return [{ firebaseUid: 'cust-1' }] } } } }
+        return { limit() { return { async toArray() { return [{ _id: 'cust-1' }] } } } }
       },
     },
   }
@@ -110,7 +110,7 @@ test('admin order detail aggregates payments, refunds, disputes, customer and su
   const paymentRepository = { collection: { find: () => ({ sort: () => ({ toArray: async () => [{ _id: new ObjectId(), amount: 1000, status: 'succeeded' }] }) }) } }
   const refundRepository = { collection: { find: () => ({ sort: () => ({ toArray: async () => [{ _id: new ObjectId(), status: 'approved' }] }) }) } }
   const disputeRepository = { collection: { find: () => ({ sort: () => ({ toArray: async () => [{ _id: new ObjectId(), status: 'open' }] }) }) } }
-  const userRepository = { findByFirebaseUid: async () => ({ _id: new ObjectId(), email: 'jane@example.com' }) }
+  const userRepository = { findById: async () => ({ _id: new ObjectId(), email: 'jane@example.com' }) }
   const supplierProductRepository = { findByProduct: async () => [{ supplierId: 'sup-1', productId: 'prod-1' }] }
 
   const controller = createAdminOrderController({
@@ -202,7 +202,7 @@ test('customer order list is scoped to the authenticated customer', async () => 
   }
   const controller = createCustomerOrderController({ orderRepository: repository })
   const res = mockResponse()
-  await controller.list(mockReq({ firebaseIdentity: { uid: 'cust-1' }, query: {} }), res)
+  await controller.list(mockReq({ user: { id: 'cust-1' }, query: {} }), res)
   assert.equal(res.statusCode, 200)
   assert.equal(capturedFilter.customerId, 'cust-1')
 })
@@ -211,7 +211,7 @@ test('customer order detail cannot access another customer\'s order', async () =
   const repository = { collection: { findOne: async () => null } }
   const controller = createCustomerOrderController({ orderRepository: repository })
   const res = mockResponse()
-  await controller.get(mockReq({ firebaseIdentity: { uid: 'cust-1' }, params: { orderId: new ObjectId().toHexString() } }), res)
+  await controller.get(mockReq({ user: { id: 'cust-1' }, params: { orderId: new ObjectId().toHexString() } }), res)
   assert.equal(res.statusCode, 404)
   assert.equal(res.body.error.code, 'ORDER_NOT_FOUND')
 })

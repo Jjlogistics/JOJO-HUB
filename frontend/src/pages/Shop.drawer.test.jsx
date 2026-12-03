@@ -95,15 +95,15 @@ describe('Shop filter drawer keyboard accessibility', () => {
 
     const dialog = await openFilterDrawer(user)
 
-    await user.click(within(dialog).getByRole('radio', { name: 'Flower' }))
+    await user.click(within(dialog).getByRole('radio', { name: 'Accessories' }))
     await user.click(
-      within(dialog).getByRole('radio', { name: 'Fresh Bouquets' }),
+      within(dialog).getByRole('radio', { name: 'Jewelry' }),
     )
 
     expect(
-      screen.getByRole('link', { name: 'View Classic Rose Bouquet' }),
+      screen.getByRole('link', { name: /Gold Pendant Necklace/ }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Showing 1 of 1 products')).toBeInTheDocument()
+    expect(screen.getByText('Showing 3 of 3 products')).toBeInTheDocument()
   })
 
   it('keeps the selected filters after the drawer closes', async () => {
@@ -111,16 +111,16 @@ describe('Shop filter drawer keyboard accessibility', () => {
     renderShop()
 
     const dialog = await openFilterDrawer(user)
-    await user.click(within(dialog).getByRole('radio', { name: 'Flower' }))
+    await user.click(within(dialog).getByRole('radio', { name: 'Accessories' }))
     await user.click(
-      within(dialog).getByRole('radio', { name: 'Fresh Bouquets' }),
+      within(dialog).getByRole('radio', { name: 'Jewelry' }),
     )
     await user.keyboard('{Escape}')
 
     expect(
-      screen.getByRole('link', { name: 'View Classic Rose Bouquet' }),
+      screen.getByRole('link', { name: /Gold Pendant Necklace/ }),
     ).toBeInTheDocument()
-    expect(screen.getByText('Showing 1 of 1 products')).toBeInTheDocument()
+    expect(screen.getByText('Showing 3 of 3 products')).toBeInTheDocument()
   })
 
   it('preserves the current selection when the drawer is reopened', async () => {
@@ -128,16 +128,16 @@ describe('Shop filter drawer keyboard accessibility', () => {
     renderShop()
 
     const dialog = await openFilterDrawer(user)
-    await user.click(within(dialog).getByRole('radio', { name: 'Flower' }))
+    await user.click(within(dialog).getByRole('radio', { name: 'Accessories' }))
     await user.keyboard('{Escape}')
 
     const reopened = await openFilterDrawer(user)
 
     expect(
-      within(reopened).getByRole('radio', { name: 'Flower' }),
+      within(reopened).getByRole('radio', { name: 'Accessories' }),
     ).toBeChecked()
     expect(
-      within(reopened).getByRole('radio', { name: 'Fresh Bouquets' }),
+      within(reopened).getByRole('radio', { name: 'Jewelry' }),
     ).toBeInTheDocument()
   })
 
@@ -151,7 +151,7 @@ describe('Shop filter drawer keyboard accessibility', () => {
     })
     expect(sidebar).toBeInTheDocument()
     expect(
-      within(sidebar).getByRole('radio', { name: 'Flower' }),
+      within(sidebar).getByRole('radio', { name: 'Accessories' }),
     ).toBeInTheDocument()
   })
 })

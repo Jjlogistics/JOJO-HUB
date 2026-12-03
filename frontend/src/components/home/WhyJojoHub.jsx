@@ -1,45 +1,47 @@
 import { Store, Sparkles, ShoppingBag, Globe2, Truck, TrendingUp } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 const benefits = [
   {
     id: 'something-for-everyone',
     icon: Store,
-    title: 'Something for Everyone',
-    description: 'Explore gifts, fashion, accessories, personalized products and everyday finds in one marketplace.',
+    titleKey: 'home.benefitSomethingForEveryone',
+    descriptionKey: 'home.benefitSomethingForEveryoneDesc',
   },
   {
     id: 'personalization-made-special',
     icon: Sparkles,
-    title: 'Personalization Made Special',
-    description: 'Selected products can be customized with photos, names or meaningful messages.',
+    titleKey: 'home.benefitPersonalizationMadeSpecial',
+    descriptionKey: 'home.benefitPersonalizationMadeSpecialDesc',
   },
   {
     id: 'flexible-shopping',
     icon: ShoppingBag,
-    title: 'Flexible Shopping',
-    description: 'Browse categories, discover products and shop from wherever you are.',
+    titleKey: 'home.benefitFlexibleShopping',
+    descriptionKey: 'home.benefitFlexibleShoppingDesc',
   },
   {
     id: 'worldwide-marketplace',
     icon: Globe2,
-    title: 'Worldwide Marketplace',
-    description: 'Shop from different destinations, with shipping availability determined by each product and seller.',
+    titleKey: 'home.benefitWorldwideMarketplace',
+    descriptionKey: 'home.benefitWorldwideMarketplaceDesc',
   },
   {
     id: 'special-delivery-options',
     icon: Truck,
-    title: 'Special Delivery Options',
-    description: 'Selected products offer faster delivery options for eligible destinations in the USA and Canada.',
+    titleKey: 'home.benefitSpecialDeliveryOptions',
+    descriptionKey: 'home.benefitSpecialDeliveryOptionsDesc',
   },
   {
     id: 'growing-marketplace',
     icon: TrendingUp,
-    title: 'A Growing Marketplace',
-    description: 'Discover new products and categories as the JOJO HUB marketplace continues to expand.',
+    titleKey: 'home.benefitGrowingMarketplace',
+    descriptionKey: 'home.benefitGrowingMarketplaceDesc',
   },
 ]
 
 function BenefitItem({ benefit }) {
+  const { t } = useTranslation()
   const Icon = benefit.icon
   return (
     <article className="why-jojo-hub-benefit" aria-labelledby={`benefit-${benefit.id}-title`}>
@@ -47,26 +49,27 @@ function BenefitItem({ benefit }) {
         <Icon size={24} />
       </div>
       <h3 id={`benefit-${benefit.id}-title`} className="why-jojo-hub-benefit-title">
-        {benefit.title}
+        {t(benefit.titleKey)}
       </h3>
       <p className="why-jojo-hub-benefit-description">
-        {benefit.description}
+        {t(benefit.descriptionKey)}
       </p>
     </article>
   )
 }
 
 export default function WhyJojoHub() {
+  const { t } = useTranslation()
   return (
     <section className="why-jojo-hub" aria-labelledby="why-jojo-hub-heading">
       <div className="container">
         <header className="why-jojo-hub-header">
-          <span className="why-jojo-hub-eyebrow">WHY JOJO HUB</span>
+          <span className="why-jojo-hub-eyebrow">{t('home.whyJojoHubEyebrow')}</span>
           <h2 id="why-jojo-hub-heading" className="why-jojo-hub-heading">
-            A Marketplace Built Around What Matters
+            {t('home.whyJojoHubTitle')}
           </h2>
           <p className="why-jojo-hub-supporting">
-            Discover thoughtful products, personalized gifts and everyday finds with a shopping experience designed to make finding something special easier.
+            {t('home.whyJojoHubText')}
           </p>
         </header>
         <div className="why-jojo-hub-benefits" role="list">

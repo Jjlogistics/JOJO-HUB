@@ -31,6 +31,7 @@ export function createAdminAuthRoutes(db, {
   const controller = createAdminAuthController({ adminRepository: repository, activityLogService: logs, jwtSecret, jwtRefreshSecret })
 
   router.post('/login', limiter, controller.login)
+  router.post('/refresh', limiter, controller.refresh)
   router.post('/logout', authMiddleware, controller.logout)
   router.get('/me', authMiddleware, controller.me)
   return router

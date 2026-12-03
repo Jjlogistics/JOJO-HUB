@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import SEO from '../components/seo/SEO'
 import ShopHeader from '../components/shop/ShopHeader'
 import ShopSidebar from '../components/shop/ShopSidebar'
@@ -9,14 +10,19 @@ import ShopToolbar from '../components/shop/ShopToolbar'
 import ProductGrid from '../components/shop/ProductGrid'
 import ShopEmptyState from '../components/shop/ShopEmptyState'
 import ProductCurrencyNotices from '../components/common/ProductCurrencyNotices'
-import { products } from '../data/products'
+import { products, useCatalogSnapshot } from '../data/products'
+import { searchMongoCatalog } from '../services/mongoCatalogService'
 import { categories, categorySubcategories, getCategoryBySlug } from '../data/categories'
 import { BASE_CURRENCY } from '../utils/currency'
 import { getCatalogAvailability, getCatalogPrice } from '../data/catalogConfig'
 import { pageMetadata } from '../config/site'
 
 const PAGE_SIZE = 8
-const VALID_SORTS = ['featured', 'newest', 'price-asc', 'price-desc', 'best-sellers']
+// Only sorts backed by reliable data are accepted. "newest" and
+// "best-sellers" are intentionally excluded: there are no trustworthy
+// publication dates or verified sales figures, so URLs that still
+// request them fall back to the editorial "featured" order.
+const VALID_SORTS = ['featured', 'price-asc', 'price-desc']
 
 function isValidCategorySlug(slug) {
   return categories.some((c) => c.slug === slug)
@@ -144,6 +150,9 @@ export default function Shop() {
     }
   }, [drawerOpen])
 
+  const catalog = useCatalogSnapshot()
+  const isServerCatalogue = catalog.source === 'mongo-api'
+
   // The price filters operate on the prices as they
   // are stored in the product catalog.
   const priceCurrency = getCatalogPrice(products[0])?.currency || BASE_CURRENCY
@@ -164,7 +173,8 @@ export default function Shop() {
       result = result.filter(
         (p) =>
           p.name.toLowerCase().includes(query) ||
-          p.category.toLowerCase().includes(query),
+          p.category.toLowerCase().includes(query) ||
+          (p.description || '').toLowerCase().includes(query),
       )
     }
 
@@ -189,10 +199,6 @@ export default function Shop() {
     }
 
     switch (sort) {
-      case 'newest':
-        // Keep older URL links working; seed entries have no
-        // trustworthy publication dates to sort by.
-        break
       case 'price-asc':
         result.sort(
           (a, b) => getCatalogPrice(a).amount - getCatalogPrice(b).amount,
@@ -203,13 +209,8 @@ export default function Shop() {
           (a, b) => getCatalogPrice(b).amount - getCatalogPrice(a).amount,
         )
         break
-      case 'best-sellers':
-        result.sort(
-          (a, b) =>
-            Number(b.isFeatured === true) - Number(a.isFeatured === true),
-        )
-        break
       default:
+        // "featured" keeps the editorial catalog order.
         break
     }
 
@@ -280,8 +281,34 @@ export default function Shop() {
     onClear: handleClearAll,
   }
 
+  const filterMarkup = (
+    <ShopFilters {...filterProps} subcategories={availableSubcategories} />
+  )
+
+  if (isServerCatalogue) {
+    return (
+      <ServerShop
+        catalog={catalog}
+        searchParams={searchParams}
+        updateParams={updateParams}
+        drawerOpen={drawerOpen}
+        setDrawerOpen={setDrawerOpen}
+        filterButtonRef={filterButtonRef}
+        drawerCloseRef={drawerCloseRef}
+        drawerRef={drawerRef}
+        breadcrumbItems={breadcrumbItems}
+        activeFilterCount={activeFilterCount}
+        handleClearAll={handleClearAll}
+        handleDrawerReset={handleDrawerReset}
+        filterMarkup={filterMarkup}
+        sort={sort}
+        search={search}
+      />
+    )
+  }
+
   return (
-    <main className="shop-page">
+    <div className="shop-page">
       <SEO
         title={pageMetadata.shop.title}
         description={pageMetadata.shop.description}
@@ -305,7 +332,7 @@ export default function Shop() {
         />
         <div className="shop-layout">
           <ShopSidebar>
-              <ShopFilters {...filterProps} subcategories={availableSubcategories} />
+            {filterMarkup}
           </ShopSidebar>
           <section className="shop-content" aria-label="Products">
             <ProductCurrencyNotices products={visibleProducts} />
@@ -323,50 +350,266 @@ export default function Shop() {
       </div>
 
       {drawerOpen && (
-        <div
-          className="shop-drawer-overlay"
-          onClick={() => setDrawerOpen(false)}
-        >
-          <div
-            className="shop-drawer"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="shop-drawer-title"
-            onClick={(e) => e.stopPropagation()}
-            ref={drawerRef}
-          >
-            <div className="shop-drawer-header">
-              <h2 id="shop-drawer-title" className="shop-drawer-title">
-                Filters
-              </h2>
-              <button
-                type="button"
-                className="btn btn-icon btn-ghost shop-drawer-close"
-                onClick={() => setDrawerOpen(false)}
-                ref={drawerCloseRef}
-                aria-label="Close filters"
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
-            </div>
-            <div className="shop-drawer-body">
-            <ShopFilters {...filterProps} subcategories={availableSubcategories} />
-            </div>
-            <div className="shop-drawer-footer">
-              <button type="button" className="btn btn-secondary" onClick={handleDrawerReset}>
-                Reset
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => setDrawerOpen(false)}
-              >
-                Apply
-              </button>
-            </div>
-          </div>
-        </div>
+        <ShopFilterDrawer
+          drawerRef={drawerRef}
+          drawerCloseRef={drawerCloseRef}
+          onClose={() => setDrawerOpen(false)}
+          onReset={handleDrawerReset}
+          filterMarkup={filterMarkup}
+        />
       )}
-    </main>
+    </div>
+  )
+}
+
+function ShopFilterDrawer({
+  drawerRef,
+  drawerCloseRef,
+  onClose,
+  onReset,
+  filterMarkup,
+}) {
+  return (
+    <div
+      className="shop-drawer-overlay"
+      onClick={onClose}
+    >
+      <div
+        className="shop-drawer"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="shop-drawer-title"
+        onClick={(e) => e.stopPropagation()}
+        ref={drawerRef}
+      >
+        <div className="shop-drawer-header">
+          <h2 id="shop-drawer-title" className="shop-drawer-title">
+            Filters
+          </h2>
+          <button
+            type="button"
+            className="btn btn-icon btn-ghost shop-drawer-close"
+            onClick={onClose}
+            ref={drawerCloseRef}
+            aria-label="Close filters"
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </div>
+        <div className="shop-drawer-body">
+          {filterMarkup}
+        </div>
+        <div className="shop-drawer-footer">
+          <button type="button" className="btn btn-secondary" onClick={onReset}>
+            Reset
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={onClose}
+          >
+            Apply
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ServerShop({
+  catalog,
+  searchParams,
+  updateParams,
+  drawerOpen,
+  setDrawerOpen,
+  filterButtonRef,
+  drawerCloseRef,
+  drawerRef,
+  breadcrumbItems,
+  activeFilterCount,
+  handleClearAll,
+  handleDrawerReset,
+  filterMarkup,
+  sort,
+  search,
+}) {
+  const { t } = useTranslation()
+  const [serverProducts, setServerProducts] = useState([])
+  const [pagination, setPagination] = useState(null)
+  const [status, setStatus] = useState('idle')
+  const [error, setError] = useState('')
+  const [retryToken, setRetryToken] = useState(0)
+  const [loadingMore, setLoadingMore] = useState(false)
+  const requestSeq = useRef(0)
+  const loadingMoreRef = useRef(false)
+
+  const category = searchParams.get('category') || ''
+  const subcategory = searchParams.get('subcategory') || ''
+  const minPrice = searchParams.get('minPrice') || ''
+  const maxPrice = searchParams.get('maxPrice') || ''
+
+  const buildParams = useCallback(
+    (page) => ({
+      page,
+      limit: PAGE_SIZE,
+      sort,
+      search: search.trim() || undefined,
+      categorySlug: category || undefined,
+      subcategorySlug: subcategory || undefined,
+      availability: searchParams.get('availability') === 'in-stock' ? 'in-stock' : undefined,
+      minPriceKobo: minPrice !== '' ? Math.round(Number(minPrice) * 100) : undefined,
+      maxPriceKobo: maxPrice !== '' ? Math.round(Number(maxPrice) * 100) : undefined,
+    }),
+    [sort, search, category, subcategory, minPrice, maxPrice, searchParams],
+  )
+
+  useEffect(() => {
+    if (catalog.status !== 'ready') return undefined
+
+    let active = true
+    const seq = ++requestSeq.current
+
+    const load = async () => {
+      setStatus('loading')
+      setError('')
+      try {
+        const result = await searchMongoCatalog(buildParams(1))
+        if (!active || seq !== requestSeq.current) return
+        setServerProducts(result.products)
+        setPagination(result.pagination)
+        setStatus('ready')
+      } catch (err) {
+        if (!active || seq !== requestSeq.current) return
+        setError(err?.message || t('shop.catalogLoadError'))
+        setStatus('error')
+      }
+    }
+    load()
+
+    return () => {
+      active = false
+    }
+    // Reset to page 1 whenever the filter/sort/search signature changes.
+  }, [catalog.status, buildParams, retryToken, t])
+
+  // Deduplicate Load More: a second click while a page is in flight is ignored.
+  const handleLoadMore = useCallback(async () => {
+    if (loadingMoreRef.current) return
+    if (!pagination || !pagination.hasNextPage) return
+    loadingMoreRef.current = true
+    setLoadingMore(true)
+    try {
+      const nextPage = pagination.page + 1
+      const result = await searchMongoCatalog(buildParams(nextPage))
+      setServerProducts((prev) => {
+        const seen = new Set(prev.map((p) => p.id))
+        const merged = [...prev]
+        for (const product of result.products) {
+          if (!seen.has(product.id)) {
+            merged.push(product)
+            seen.add(product.id)
+          }
+        }
+        return merged
+      })
+      setPagination(result.pagination)
+    } catch (err) {
+      setError(err?.message || t('shop.catalogLoadError'))
+      setStatus('error')
+    } finally {
+      loadingMoreRef.current = false
+      setLoadingMore(false)
+    }
+  }, [pagination, buildParams, t])
+
+  if (catalog.status === 'loading') {
+    return (
+      <div className="shop-page">
+        <SEO
+          title={pageMetadata.shop.title}
+          description={pageMetadata.shop.description}
+          canonical={pageMetadata.shop.canonical}
+          robots={pageMetadata.shop.robots}
+        />
+        <div className="container">
+          <p role="status" className="shop-status">
+            {t('shop.loadingProducts', { defaultValue: 'Loading products…' })}
+          </p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="shop-page">
+      <SEO
+        title={pageMetadata.shop.title}
+        description={pageMetadata.shop.description}
+        canonical={pageMetadata.shop.canonical}
+        robots={pageMetadata.shop.robots}
+      />
+      <div className="container">
+        <ShopHeader
+          breadcrumbItems={breadcrumbItems}
+          resultCount={serverProducts.length}
+          totalCount={pagination?.total ?? serverProducts.length}
+        />
+        <ShopToolbar
+          search={search}
+          sort={sort}
+          activeFilterCount={activeFilterCount}
+          onSearchChange={(value) => updateParams({ search: value })}
+          onSortChange={(value) => updateParams({ sort: value })}
+          onOpenFilters={() => setDrawerOpen(true)}
+          filterButtonRef={filterButtonRef}
+        />
+        <div className="shop-layout">
+          <ShopSidebar>{filterMarkup}</ShopSidebar>
+          <section className="shop-content" aria-label={t('shop.allProductsLower')}>
+            <ProductCurrencyNotices products={serverProducts} />
+            {status === 'error' ? (
+              <div role="alert" className="shop-error">
+                <p>{error}</p>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => setRetryToken((n) => n + 1)}
+                >
+                  {t('shop.retry')}
+                </button>
+              </div>
+            ) : status === 'loading' ? (
+              <p role="status" className="shop-status">
+                {t('shop.loadingProducts', { defaultValue: 'Loading products…' })}
+              </p>
+            ) : serverProducts.length === 0 ? (
+              <ShopEmptyState onClear={handleClearAll} />
+            ) : (
+              <>
+                <ProductGrid
+                  products={serverProducts}
+                  hasMore={Boolean(pagination?.hasNextPage)}
+                  onLoadMore={handleLoadMore}
+                />
+                {loadingMore && (
+                  <p role="status" className="shop-status">
+                    {t('shop.loadingProducts', { defaultValue: 'Loading products…' })}
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      </div>
+      {drawerOpen && (
+        <ShopFilterDrawer
+          drawerRef={drawerRef}
+          drawerCloseRef={drawerCloseRef}
+          onClose={() => setDrawerOpen(false)}
+          onReset={handleDrawerReset}
+          filterMarkup={filterMarkup}
+        />
+      )}
+    </div>
   )
 }

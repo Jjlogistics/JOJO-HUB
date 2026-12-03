@@ -25,11 +25,15 @@ describe('currency configuration', () => {
     expect(DISPLAY_CURRENCIES).toEqual(['NGN', 'USD', 'EUR'])
   })
 
-  it('falls back to NGN for unsupported or missing currencies', () => {
+  it('falls back to NGN for unsupported or missing currencies when no fallback is given', () => {
     expect(isSupportedCurrency('NGN')).toBe(true)
     expect(isSupportedCurrency('GBP')).toBe(false)
     expect(normalizeCurrency('GBP')).toBe('NGN')
     expect(normalizeCurrency(undefined)).toBe('NGN')
+  })
+
+  it('uses USD as the default display currency fallback', () => {
+    expect(normalizeCurrency('GBP', 'USD')).toBe('USD')
   })
 })
 

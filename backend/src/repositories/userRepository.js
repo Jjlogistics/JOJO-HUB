@@ -17,14 +17,6 @@ export class UserRepository extends BaseRepository {
   constructor(db) { super(db, model.COLLECTION) }
   async ensureIndexes() { return super.ensureIndexes(model.indexes || []) }
 
-  async findByFirebaseUid(firebaseUid, session) {
-    if (typeof firebaseUid !== 'string' || !firebaseUid.trim()) return null
-    return this.collection.findOne(
-      { firebaseUid: firebaseUid.trim() },
-      session ? { session } : undefined,
-    )
-  }
-
   async findAllByEmailNormalized(emailNormalized, session) {
     if (typeof emailNormalized !== 'string' || !emailNormalized) return []
     const matches = await this.collection.find({

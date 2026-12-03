@@ -8,10 +8,12 @@ import { generateOrganizationStructuredData, generateWebsiteStructuredData } fro
 
 export default function PublicLayout() {
   const { cartCount } = useCart()
-  const { wishlistIds } = useWishlist()
+  const { wishlistCount } = useWishlist()
   const organizationData = generateOrganizationStructuredData()
   const websiteData = generateWebsiteStructuredData()
 
+  // The main landmark is owned here rather than by each page, so every
+  // customer route exposes exactly one regardless of which page renders.
   return (
     <div className="app-shell">
       <SEO
@@ -20,10 +22,14 @@ export default function PublicLayout() {
           websiteData,
         ]}
       />
-      <Header cartCount={cartCount} wishlistCount={wishlistIds.length} />
-      <CatalogDataNotice />
+      <Header cartCount={cartCount} wishlistCount={wishlistCount} />
 
-      <Outlet />
+      <main id="main-content" className="app-main">
+        {/* The catalog notice is page content, so it belongs inside the main
+            landmark rather than between the header and the main content. */}
+        <CatalogDataNotice />
+        <Outlet />
+      </main>
 
       <Footer />
     </div>

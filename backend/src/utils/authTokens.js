@@ -6,7 +6,13 @@ export const hashPassword = (password) => bcrypt.hash(password, 12)
 export const verifyPassword = (password, hash) => bcrypt.compare(password, hash)
 
 export function signAccessToken(user, secret) {
-  return jwt.sign({ sub: user._id.toString(), role: user.role || 'customer', type: 'access' }, secret, { expiresIn: '15m' })
+  return jwt.sign({
+    sub: user._id.toString(),
+    role: user.role || 'customer',
+    email: user.email || undefined,
+    ...(Array.isArray(user.permissions) ? { permissions: user.permissions } : {}),
+    type: 'access',
+  }, secret, { expiresIn: '15m' })
 }
 
 export function signRefreshToken(user, secret) {

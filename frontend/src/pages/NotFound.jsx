@@ -1,13 +1,15 @@
 import { Link } from 'react-router-dom'
 import { Compass } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import SEO from '../components/seo/SEO'
 
 export default function NotFound() {
+  const { t } = useTranslation()
   return (
-    <main className="not-found-page">
+    <div className="not-found-page">
       <SEO
-        title="Page Not Found | JOJO HUB"
-        description="The page you are looking for could not be found."
+        title={t('notFound.title')}
+        description={t('notFound.description')}
         canonical="/not-found"
         noindex
       />
@@ -16,20 +18,18 @@ export default function NotFound() {
           <div className="not-found-icon" aria-hidden="true">
             <Compass size={40} />
           </div>
-          <h1 className="not-found-title">404 — Page not found</h1>
-          <p className="not-found-description">
-            The page you are looking for does not exist or may have moved.
-          </p>
+          <h1 className="not-found-title">{t('notFound.heading')}</h1>
+          <p className="not-found-description">{t('notFound.body')}</p>
           <div className="not-found-actions">
             <Link to="/" className="btn btn-primary">
-              Back to Home
+              {t('notFound.backToHome')}
             </Link>
             <Link to="/shop" className="btn btn-secondary">
-              Browse the Shop
+              {t('notFound.browseShop')}
             </Link>
           </div>
         </div>
       </div>
-    </main>
+    </div>
   )
 }

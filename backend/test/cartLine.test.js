@@ -118,7 +118,7 @@ function repositories() {
 test('service keeps different configurations separate and merges identical configurations', async () => {
   const repos = repositories()
   const service = new CartService(null, repos)
-  const identity = { uid: 'firebase-user-1' }
+  const identity = { id: 'user-1' }
   const common = { productId: 'mug-1', selectedVariants: { Size: 'Small' }, personalization: { recipientName: 'Ada' } }
   const first = await service.addItem(identity, { ...common, quantity: 1 })
   const second = await service.addItem(identity, { ...common, quantity: 2 })

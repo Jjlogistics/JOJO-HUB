@@ -1,53 +1,39 @@
 const authErrorMessages = {
-  'auth/invalid-email': 'Please enter a valid email address.',
-  // The Firebase SDK throws this code for a wrong password or
-  // an unregistered email when Email Enumeration Protection is
-  // enabled on the project (the server's INVALID_LOGIN_CREDENTIALS
-  // error is remapped to auth/invalid-credential by the SDK).
-  'auth/invalid-credential':
-    'Incorrect email or password. Please check your details and try again.',
-  'auth/invalid-login-credentials':
-    'Incorrect email or password. Please check your details and try again.',
-  'auth/user-not-found':
-    'Incorrect email or password. Please check your details and try again.',
-  'auth/wrong-password':
-    'Incorrect email or password. Please check your details and try again.',
-  'auth/email-already-in-use':
-    'An account with this email already exists. Please sign in instead.',
-  'auth/weak-password': 'Password should be at least 6 characters.',
-  'auth/operation-not-allowed':
-    'This sign-in method is disabled for the Firebase project this site is using. Check Authentication > Sign-in method in Firebase Console and confirm the site is connected to the intended project.',
-  'auth/invalid-api-key':
-    'Firebase authentication could not connect to its project. Check the Firebase configuration for this deployment.',
-  'auth/unauthorized-domain':
-    'This website domain is not authorized for Firebase sign-in. Add the current domain under Authentication > Settings > Authorized domains in Firebase Console.',
-  'auth/user-disabled':
-    'This account has been disabled. Please contact support.',
-  'auth/popup-closed-by-user': 'Google sign-in was cancelled.',
-  'auth/popup-blocked':
-    'The Google sign-in popup was blocked. Allow popups and try again.',
-  'auth/network-request-failed':
-    'Unable to connect. Please check your internet connection and try again.',
-  'auth/timeout':
-    'Unable to connect. Please check your internet connection and try again.',
-  'auth/too-many-requests':
-    'Too many sign-in attempts. Please wait before trying again.',
-  'auth/requires-recent-login':
-    'Please sign in again to continue.',
-  'auth/not-configured':
-    "Sign-in isn't configured yet. Add all VITE_FIREBASE_* values to the frontend .env file, then restart the app.",
-  'auth/no-current-user':
-    'Please sign in again to continue.',
-  'auth/expired-action-code':
-    'This verification link has expired or has already been used.',
-  'auth/invalid-action-code':
-    'This verification link is invalid.',
+  INVALID_CREDENTIALS: 'Incorrect email or password. Please check your details and try again.',
+  EMAIL_NOT_VERIFIED: 'Verify your email address before signing in.',
+  AUTHENTICATION_FAILED: 'Your session has expired. Please sign in again.',
+  INVALID_EMAIL: 'Please enter a valid email address.',
+  EMAIL_ALREADY_EXISTS: 'An account with this email already exists. Please sign in instead.',
+  EMAIL_DELIVERY_UNAVAILABLE: 'Email verification is not configured. Please contact support.',
+  VERIFICATION_EMAIL_SEND_FAILED: 'Your account was created, but the verification email could not be sent. Sign in to request another email.',
+  INVALID_OR_EXPIRED_VERIFICATION_TOKEN: 'This verification link is invalid or has expired. Request another email from the sign-in page.',
+  PASSWORD_TOO_WEAK: 'Choose a stronger password and try again.',
+  TOO_MANY_REQUESTS: 'Too many sign-in attempts. Please wait before trying again.',
+  NETWORK_ERROR: 'Unable to connect. Please check your internet connection and try again.',
 }
 
-export function getAuthErrorMessage(error) {
+const authErrorTranslationKeys = {
+  INVALID_CREDENTIALS: 'auth.invalidCredentials',
+  EMAIL_NOT_VERIFIED: 'auth.emailNotVerified',
+  INVALID_EMAIL: 'auth.emailInvalid',
+  EMAIL_ALREADY_EXISTS: 'auth.emailExists',
+  EMAIL_DELIVERY_UNAVAILABLE: 'auth.emailDeliveryUnavailable',
+  VERIFICATION_EMAIL_SEND_FAILED: 'auth.verificationEmailSendFailed',
+  INVALID_OR_EXPIRED_VERIFICATION_TOKEN: 'auth.verificationLinkInvalid',
+  PASSWORD_TOO_WEAK: 'auth.weakPassword',
+  TOO_MANY_REQUESTS: 'auth.tooManyAttempts',
+  NETWORK_ERROR: 'auth.networkError',
+}
+
+export function getAuthErrorMessage(error, translate) {
   const code = error?.code || error?.message
-  if (code && authErrorMessages[code]) {
-    return authErrorMessages[code]
+  const translationKey = authErrorTranslationKeys[code]
+  if (translationKey && typeof translate === 'function') {
+    return translate(translationKey)
+  }
+  if (authErrorMessages[code]) return authErrorMessages[code]
+  if (error?.type === 'validation' && typeof error.message === 'string' && error.message.trim()) {
+    return error.message
   }
   return 'Something went wrong. Please try again.'
 }

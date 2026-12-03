@@ -38,6 +38,18 @@
 
 .admin-write-notice svg { flex: 0 0 auto; margin-top: 0.15rem; }
 .admin-write-notice p { margin: 0; }
+.admin-draft-tools,
+.admin-draft-edit { display: grid; gap: 0.65rem; }
+.admin-draft-tools { margin-bottom: 1.5rem; padding: 1.25rem; border: 1px solid var(--color-border); border-radius: var(--radius-lg); background: var(--color-surface, #fff); }
+.admin-draft-tools h2,
+.admin-draft-edit h3,
+.admin-draft-tools p { margin: 0; }
+.admin-draft-create { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 0.65rem; max-width: 40rem; }
+.admin-draft-create label { grid-column: 1 / -1; font-weight: 600; }
+.admin-draft-create input { min-width: 0; }
+.admin-draft-edit { margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--color-border); }
+.admin-draft-edit label { font-weight: 600; }
+.admin-draft-edit textarea { resize: vertical; }
 .admin-search-label { display: block; margin-bottom: 0.4rem; font-weight: 600; }
 .admin-search { width: min(100%, 34rem); margin-bottom: 1.5rem; }
 
@@ -68,4 +80,6 @@
   .admin-catalog-header { align-items: flex-start; flex-direction: column; }
   .admin-catalog-grid { grid-template-columns: minmax(0, 1fr); }
   .admin-record-detail dl { grid-template-columns: minmax(0, 1fr); }
+  .admin-draft-create { grid-template-columns: minmax(0, 1fr); }
+  .admin-draft-create label { grid-column: auto; }
 }

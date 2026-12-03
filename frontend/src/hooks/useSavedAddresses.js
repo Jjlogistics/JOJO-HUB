@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as addressService from '../services/addressService'
-import { getFirestoreErrorMessage } from '../utils/firestoreErrors'
+import { getApiErrorMessage } from '../utils/apiErrors'
 import { useAuth } from './useAuth'
 
 export function useSavedAddresses() {
@@ -37,7 +37,7 @@ export function useSavedAddresses() {
       })
       .catch((loadError) => {
         if (cancelled) return
-        setError(getFirestoreErrorMessage(loadError))
+        setError(getApiErrorMessage(loadError))
         setStatus('error')
       })
 
@@ -63,7 +63,7 @@ export function useSavedAddresses() {
       setIsPending(true)
       try {
         const result = await operation()
-        // Re-read from Firestore so the UI only reflects confirmed writes.
+        // Re-read from the API so the UI only reflects confirmed writes.
         const list = await addressService.listAddresses(uid)
         setAddresses(list)
         setStatus('ready')
@@ -112,7 +112,7 @@ export function useSavedAddresses() {
 }
 
 function createNoUserError() {
-  const error = new Error('firestore/no-user')
-  error.code = 'firestore/no-user'
+  const error = new Error('AUTHENTICATION_REQUIRED')
+  error.code = 'AUTHENTICATION_REQUIRED'
   return error
 }

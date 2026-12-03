@@ -1,10 +1,13 @@
+import { useTranslation } from 'react-i18next'
+
 export default function ProductVariants({ variants, selectedVariants, errors, onSelect }) {
+  const { t } = useTranslation()
   if (!variants || variants.length === 0) return null
 
   return (
     <section className="product-section product-variants" aria-labelledby="product-variants-heading">
       <h2 id="product-variants-heading" className="product-section-title">
-        Options
+        {t('product.options')}
       </h2>
       {variants.map((variant) => {
         const errorKey = `variant:${variant.name}`
@@ -28,11 +31,12 @@ export default function ProductVariants({ variants, selectedVariants, errors, on
                   ? option
                   : option.id || option.value || option.label
                 const label = typeof option === 'string' ? option : option.label || value
+                const unavailable = typeof option === 'object' && option.available === false
                 const isSelected = selectedValue === value
                 const inputId = `variant-${variant.name}-${value}`.replace(/\s+/g, '-')
 
                 return (
-                  <label key={option} className="product-variant-option">
+                  <label key={`${variant.id || variant.name}-${value}`} className="product-variant-option">
                     <input
                       type="radio"
                       id={inputId}
@@ -41,10 +45,11 @@ export default function ProductVariants({ variants, selectedVariants, errors, on
                       value={value}
                       checked={isSelected}
                       onChange={() => onSelect(variant.name, value)}
+                      disabled={unavailable}
                       aria-invalid={error ? 'true' : 'false'}
                       aria-describedby={error ? `error-${errorKey}` : undefined}
                     />
-                    <span className="product-variant-chip">{label}</span>
+                    <span className="product-variant-chip">{label}{unavailable ? ' — Unavailable' : ''}</span>
                   </label>
                 )
               })}

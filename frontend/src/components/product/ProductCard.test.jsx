@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -8,6 +8,7 @@ import { AppProvider } from '../../context/AppProvider'
 import { AuthProvider } from '../../context/AuthProvider'
 import { CurrencyProvider } from '../../context/CurrencyProvider'
 import { useWishlist } from '../../hooks/useAppState'
+import { EMPTY_RATE_TABLE } from '../../utils/currency'
 
 const WISHLIST_STORAGE_KEY = 'jojohub.wishlist'
 
@@ -18,12 +19,12 @@ function WishlistProbe({ productId }) {
   )
 }
 
-function renderCard(product) {
+function renderCard(product, loadRates) {
   return render(
     <MemoryRouter>
       <AppProvider>
         <AuthProvider>
-          <CurrencyProvider>
+          <CurrencyProvider loadRates={loadRates}>
             <ProductCard product={product} />
             <WishlistProbe productId={product.id} />
           </CurrencyProvider>
@@ -40,17 +41,19 @@ function getWishlistStorage() {
 }
 
 describe('ProductCard social proof', () => {
-  it('shows the development sample amount in its original currency', () => {
+  it('shows the development sample amount in its original currency when rates are unavailable', async () => {
     const product = products[0]
-    renderCard(product)
+    renderCard(product, async () => ({ ...EMPTY_RATE_TABLE }))
 
-    expect(screen.getByText('$49.99')).toBeInTheDocument()
-    expect(product.samplePrice).toEqual({ amount: 49.99, currency: 'USD' })
+    await waitFor(() =>
+      expect(screen.getByText('$89.00')).toBeInTheDocument(),
+    )
+    expect(product.samplePrice).toEqual({ amount: 89.00, currency: 'USD' })
   })
 
   it('does not show unverified ratings, review counts, sale prices, or badges', () => {
     const product = products[0]
-    renderCard(product)
+    renderCard(product, async () => ({ ...EMPTY_RATE_TABLE }))
 
     expect(screen.queryByText(/out of 5/)).not.toBeInTheDocument()
     expect(screen.queryByText('reviews')).not.toBeInTheDocument()
@@ -65,9 +68,11 @@ describe('ProductCard wishlist', () => {
     window.localStorage.clear()
   })
 
+  const testLoadRates = async () => ({ ...EMPTY_RATE_TABLE })
+
   it('uses the shared wishlist state instead of local state', () => {
     const product = products[0]
-    renderCard(product)
+    renderCard(product, testLoadRates)
 
     const wishlistButton = screen.getByRole('button', {
       name: `Add ${product.name} to wishlist`,
@@ -82,7 +87,7 @@ describe('ProductCard wishlist', () => {
       WISHLIST_STORAGE_KEY,
       JSON.stringify([product.id]),
     )
-    renderCard(product)
+    renderCard(product, testLoadRates)
 
     const wishlistButton = screen.getByRole('button', {
       name: `Remove ${product.name} from wishlist`,
@@ -94,7 +99,7 @@ describe('ProductCard wishlist', () => {
   it('adds the product to the shared wishlist and persists it', async () => {
     const user = userEvent.setup()
     const product = products[0]
-    renderCard(product)
+    renderCard(product, testLoadRates)
 
     await user.click(
       screen.getByRole('button', { name: `Add ${product.name} to wishlist` }),
@@ -107,7 +112,7 @@ describe('ProductCard wishlist', () => {
   it('removes the product when the wishlisted heart is clicked again', async () => {
     const user = userEvent.setup()
     const product = products[0]
-    renderCard(product)
+    renderCard(product, testLoadRates)
 
     await user.click(
       screen.getByRole('button', { name: `Add ${product.name} to wishlist` }),
@@ -124,7 +129,7 @@ describe('ProductCard wishlist', () => {
 
   it('keeps the wishlist button outside the product-detail link', () => {
     const product = products[0]
-    renderCard(product)
+    renderCard(product, testLoadRates)
 
     const wishlistButton = screen.getByRole('button', {
       name: `Add ${product.name} to wishlist`,

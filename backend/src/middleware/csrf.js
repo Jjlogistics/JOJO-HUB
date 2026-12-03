@@ -6,6 +6,9 @@ import crypto from 'node:crypto'
 const csrfTokenExemptPaths = [
   '/api/auth/register',
   '/api/auth/login',
+  '/api/v1/users/register',
+  '/api/v1/users/login',
+  '/api/admin/auth/login',
 ]
 
 function parseAllowedOrigins(envValue) {
@@ -24,10 +27,6 @@ function parseAllowedOrigins(envValue) {
   return parsed
 }
 
-function getAllowedOrigins() {
-  return parseAllowedOrigins(process.env.CORS_ORIGIN)
-}
-
 function extractOrigin(value) {
   if (!value || typeof value !== 'string') return null
   try {
@@ -38,50 +37,56 @@ function extractOrigin(value) {
   }
 }
 
-export function csrfMiddleware(req, res, next) {
-  const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
-  if (safeMethods.has(req.method)) return next()
+export function createCsrfMiddleware(corsOrigin) {
+  return (req, res, next) => {
+    const safeMethods = new Set(['GET', 'HEAD', 'OPTIONS'])
+    if (safeMethods.has(req.method)) return next()
 
-  const allowedOrigins = getAllowedOrigins()
-  if (!allowedOrigins || allowedOrigins.length === 0) {
-    return res.status(403).json({ error: 'CORS origin not configured.' })
-  }
-
-  const origin = req.headers.origin
-  const referer = req.headers.referer
-
-  // Both Origin and Referer missing: reject.
-  if (!origin && !referer) {
-    return res.status(403).json({ error: 'Origin or Referer required.' })
-  }
-
-  // Validate Origin when present.
-  if (origin) {
-    const originValue = extractOrigin(origin)
-    if (!originValue || !allowedOrigins.includes(originValue)) {
-      return res.status(403).json({ error: 'Invalid origin.' })
+    const allowedOrigins = parseAllowedOrigins(
+      corsOrigin === undefined ? process.env.CORS_ORIGIN : corsOrigin,
+    )
+    if (!allowedOrigins || allowedOrigins.length === 0) {
+      return res.status(403).json({ error: 'CORS origin not configured.' })
     }
-  }
 
-  // Validate Referer when Origin is absent.
-  if (!origin && referer) {
-    const refererOrigin = extractOrigin(referer)
-    if (!refererOrigin || !allowedOrigins.includes(refererOrigin)) {
-      return res.status(403).json({ error: 'Invalid referer.' })
+    const origin = req.headers.origin
+    const referer = req.headers.referer
+
+    // Both Origin and Referer missing: reject.
+    if (!origin && !referer) {
+      return res.status(403).json({ error: 'Origin or Referer required.' })
     }
-  }
 
-  // CSRF token exemption for register/login only (no session exists yet).
-  if (csrfTokenExemptPaths.some((p) => req.path?.startsWith(p))) return next()
+    // Validate Origin when present.
+    if (origin) {
+      const originValue = extractOrigin(origin)
+      if (!originValue || !allowedOrigins.includes(originValue)) {
+        return res.status(403).json({ error: 'Invalid origin.' })
+      }
+    }
 
-  // All other state-changing endpoints require valid CSRF token.
-  const cookieToken = req.cookies?.csrfToken
-  const headerToken = req.headers['x-csrf-token']
-  if (!cookieToken || !headerToken || !csrfTokensEqual(cookieToken, headerToken)) {
-    return res.status(403).json({ error: 'Invalid CSRF token.' })
+    // Validate Referer when Origin is absent.
+    if (!origin && referer) {
+      const refererOrigin = extractOrigin(referer)
+      if (!refererOrigin || !allowedOrigins.includes(refererOrigin)) {
+        return res.status(403).json({ error: 'Invalid referer.' })
+      }
+    }
+
+    // CSRF token exemption for register/login only (no session exists yet).
+    if (csrfTokenExemptPaths.some((p) => req.path?.startsWith(p))) return next()
+
+    // All other state-changing endpoints require valid CSRF token.
+    const cookieToken = req.cookies?.csrfToken
+    const headerToken = req.headers['x-csrf-token']
+    if (!cookieToken || !headerToken || !csrfTokensEqual(cookieToken, headerToken)) {
+      return res.status(403).json({ error: 'Invalid CSRF token.' })
+    }
+    next()
   }
-  next()
 }
+
+export const csrfMiddleware = createCsrfMiddleware()
 
 function csrfTokensEqual(a, b) {
   const bufA = Buffer.from(a)
@@ -92,6 +97,12 @@ function csrfTokensEqual(a, b) {
 
 export function issueCsrfToken(req, res) {
   const token = crypto.randomBytes(32).toString('hex')
-  res.cookie('csrfToken', token, { httpOnly: false, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' })
+  const production = process.env.NODE_ENV === 'production'
+  res.cookie('csrfToken', token, {
+    httpOnly: false,
+    secure: production,
+    sameSite: production ? 'none' : 'lax',
+    path: '/',
+  })
   res.json({ csrfToken: token })
 }

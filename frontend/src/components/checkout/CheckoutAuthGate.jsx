@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom'
 import { Lock, ShoppingCart, UserRound } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export default function CheckoutAuthGate({ redirect, cartCount }) {
+  const { t } = useTranslation()
   const signInPath = `/login?redirect=${redirect}`
   const signUpPath = `/signup?redirect=${redirect}`
 
@@ -14,25 +16,25 @@ export default function CheckoutAuthGate({ redirect, cartCount }) {
         <Lock size={30} />
       </div>
       <h2 id="checkout-auth-heading" className="checkout-auth-title">
-        Sign in to continue
+        {t('checkout.signInToContinue')}
       </h2>
       <p className="checkout-auth-description">
-        Create an account or sign in to continue with your order.
+        {t('checkout.authDescription')}
       </p>
       <div className="checkout-auth-actions">
         <Link to={signInPath} className="btn btn-primary">
           <UserRound size={17} aria-hidden="true" />
-          Sign In
+          {t('checkout.signInButton')}
         </Link>
         <Link to={signUpPath} className="btn btn-secondary">
-          Create Account
+          {t('checkout.createAccountButton')}
         </Link>
       </div>
       <p className="checkout-auth-cart-note">
         <ShoppingCart size={14} aria-hidden="true" />
         {cartCount === 1
-          ? 'Your cart (1 item) is saved and will be waiting for you.'
-          : `Your cart (${cartCount} items) is saved and will be waiting for you.`}
+          ? t('checkout.cartSavedItem', { count: cartCount })
+          : t('checkout.cartSavedItems', { count: cartCount })}
       </p>
     </section>
   )

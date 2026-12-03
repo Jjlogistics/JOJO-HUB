@@ -1,8 +1,10 @@
 import { Search } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useState, useRef, useEffect, useId } from 'react'
+import { useTranslation } from 'react-i18next'
 
 export default function SearchBar({ className = '' }) {
+  const { t } = useTranslation()
   const [query, setQuery] = useState('')
   const [isFocused, setIsFocused] = useState(false)
   const navigate = useNavigate()
@@ -33,9 +35,9 @@ export default function SearchBar({ className = '' }) {
   }
 
   return (
-    <form ref={formRef} onSubmit={handleSubmit} className={`search-bar ${className}`} role="search" aria-label="Site search">
+    <form ref={formRef} onSubmit={handleSubmit} className={`search-bar ${className}`} role="search" aria-label={t('header.siteSearch')}>
       <label htmlFor={searchInputId} className="sr-only">
-        Search products, gifts and more
+        {t('header.searchProductsGiftsMore')}
       </label>
       <div className="search-input-wrapper" data-focused={isFocused}>
         <Search size={18} className="search-icon" aria-hidden="true" />
@@ -47,7 +49,7 @@ export default function SearchBar({ className = '' }) {
           onChange={handleChange}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          placeholder="Search products, gifts and more"
+          placeholder={t('header.searchProductsGiftsMore')}
           className="search-input"
           autoComplete="off"
           spellCheck={false}
@@ -60,7 +62,7 @@ export default function SearchBar({ className = '' }) {
               setQuery('')
               inputRef.current?.focus()
             }}
-            aria-label="Clear search"
+            aria-label={t('header.clearSearch')}
           >
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <line x1="18" y1="6" x2="6" y2="18" />
@@ -69,7 +71,7 @@ export default function SearchBar({ className = '' }) {
           </button>
         )}
       </div>
-      <button type="submit" className="search-submit" aria-label="Search">
+      <button type="submit" className="search-submit" aria-label={t('header.siteSearch')}>
         <Search size={18} aria-hidden="true" />
       </button>
     </form>

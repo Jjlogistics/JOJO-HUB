@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { Upload, X } from 'lucide-react'
 import { countWords } from '../../utils/formatters'
+import { useTranslation } from 'react-i18next'
 
 export default function ProductPersonalization({
   personalization,
@@ -11,11 +12,11 @@ export default function ProductPersonalization({
   giftNote,
   errors,
   onFieldChange,
-  onFileChange,
   onFileRemove,
   onSenderNameChange,
   onGiftNoteChange,
 }) {
+  const { t } = useTranslation()
   const fileInputRefs = useRef({})
 
   const hasPersonalizationFields =
@@ -30,13 +31,6 @@ export default function ProductPersonalization({
   const giftNoteError = errors['gift-note']
   const senderNameError = errors['sender-name']
 
-  function handleFileInput(fieldId, e) {
-    const file = e.target.files && e.target.files[0]
-    if (file) {
-      onFileChange(fieldId, file)
-    }
-  }
-
   function handleRemoveFile(fieldId) {
     onFileRemove(fieldId)
     if (fileInputRefs.current[fieldId]) {
@@ -49,7 +43,7 @@ export default function ProductPersonalization({
       {hasPersonalizationFields && (
         <section className="product-section product-personalization" aria-labelledby="product-personalization-heading">
           <h2 id="product-personalization-heading" className="product-section-title">
-            Personalization
+            {t('product.personalization')}
           </h2>
           <div className="product-personalization-fields">
             {personalization.fields.map((field) => {
@@ -99,30 +93,19 @@ export default function ProductPersonalization({
                             type="button"
                             className="product-file-remove"
                             onClick={() => handleRemoveFile(field.id)}
-                            aria-label={`Remove ${file.name}`}
+                            aria-label={t('product.removeFile', { name: file.name })}
                           >
                             <X size={14} aria-hidden="true" />
                           </button>
                         </div>
                       ) : (
-                        <label className="product-file-upload" htmlFor={fieldId}>
+                        <div className="product-file-upload product-file-upload--disabled" aria-disabled="true">
                           <Upload size={18} aria-hidden="true" />
-                          <span>Choose {field.type === 'image' ? 'an image' : 'a file'}</span>
-                          <input
-                            ref={(el) => {
-                              fileInputRefs.current[field.id] = el
-                            }}
-                            id={fieldId}
-                            type="file"
-                            className="product-file-input"
-                            accept={field.accept}
-                            required={field.required}
-                            onChange={(e) => handleFileInput(field.id, e)}
-                            aria-labelledby={`${fieldId}-label`}
-                            aria-invalid={error ? 'true' : 'false'}
-                            aria-describedby={error ? `error-${errorKey}` : undefined}
-                          />
-                        </label>
+                          <span>{t('product.uploadUnavailable', 'Image/document upload is not available yet.')}</span>
+                          <p className="product-personalization-counter" role="note">
+                            {t('product.uploadUnavailableDetail', 'Customer customization uploads remain unavailable and cannot be submitted.')}
+                          </p>
+                        </div>
                       )}
                     </>
                   ) : (
@@ -164,13 +147,13 @@ export default function ProductPersonalization({
       {showSenderDetails && (
         <section className="product-section product-sender-details" aria-labelledby="product-sender-details-heading">
           <h2 id="product-sender-details-heading" className="product-section-title">
-            Gift sender details
+            {t('product.senderDetails')}
           </h2>
           <div className="product-personalization-fields">
             {deliveryOption.senderNameRequired && (
               <div className="product-personalization-field">
                 <label htmlFor="sender-name" className="product-personalization-label">
-                  Sender name
+                  {t('product.senderName')}
                   <span className="product-required" aria-hidden="true"> *</span>
                 </label>
                 <input
@@ -194,7 +177,7 @@ export default function ProductPersonalization({
             {deliveryOption.noteOptional && (
               <div className="product-personalization-field">
                 <label htmlFor="gift-note" className="product-personalization-label">
-                  Gift note (optional)
+                  {t('product.giftNoteOptional')}
                 </label>
                 <textarea
                   id="gift-note"
@@ -210,7 +193,7 @@ export default function ProductPersonalization({
                   id="gift-note-counter"
                   aria-hidden="true"
                 >
-                  {giftNoteWords} / {maxWords} words
+                  {t('product.wordsCounter', { count: giftNoteWords, max: maxWords })}
                 </span>
                 {giftNoteError && (
                   <p className="product-field-error" id="error-gift-note" role="alert">

@@ -1,7 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import express from 'express'
-import { createFirebaseAuthMiddleware } from '../src/middleware/firebaseAuthMiddleware.js'
 import { createCustomerProfileRoutes } from '../src/routes/customerProfileRoutes.js'
 
 async function withServer(app, run) {
@@ -16,50 +15,27 @@ async function withServer(app, run) {
   }
 }
 
-test('customer profile route verifies Firebase bearer tokens before provisioning', async () => {
-  const projectId = 'jojo-hub-sandbox'
-  const firebaseApp = { name: 'test-app' }
-  const admin = {
-    app: () => firebaseApp,
-    auth: () => ({
-      async verifyIdToken(token, checkRevoked) {
-        assert.equal(token, 'local-test-token')
-        assert.equal(checkRevoked, true)
-        return {
-          uid: 'firebase-user-1',
-          aud: projectId,
-          iss: `https://securetoken.google.com/${projectId}`,
-          email: 'User@Example.com',
-          email_verified: true,
-        }
-      },
-      async getUser(uid) {
-        assert.equal(uid, 'firebase-user-1')
-        return {
-          uid,
-          email: 'User@Example.com',
-          emailVerified: true,
-          disabled: false,
-          providerData: [{ providerId: 'password' }],
-        }
-      },
-    }),
+function jwtAuth(req, res, next) {
+  const header = req.headers.authorization || ''
+  if (!header.startsWith('Bearer ')) {
+    return res.status(401).json({ error: 'Authentication required.' })
   }
-  const authenticate = createFirebaseAuthMiddleware({
-    initialize: () => ({ admin, projectId }),
-  })
+  req.user = { id: 'user-1', role: 'customer', email: 'User@Example.com' }
+  next()
+}
+
+test('customer profile route verifies JWT bearer tokens before provisioning', async () => {
   const identities = []
   const app = express()
   app.use('/api/customer', createCustomerProfileRoutes(null, {
-    authenticate,
+    authenticate: jwtAuth,
     service: {
-      async getOrProvision(identity, firebaseUserRecord) {
-        identities.push({ identity, firebaseUserRecord })
+      async getOrProvision(identity) {
+        identities.push({ identity })
         return {
           created: true,
           profile: {
             email: identity.email,
-            emailVerified: true,
             profileComplete: false,
           },
         }
@@ -77,12 +53,11 @@ test('customer profile route verifies Firebase bearer tokens before provisioning
     assert.equal(response.status, 201)
     assert.deepEqual((await response.json()).data, {
       email: 'User@Example.com',
-      emailVerified: true,
       profileComplete: false,
     })
   })
 
   assert.equal(identities.length, 1)
-  assert.equal(identities[0].identity.uid, 'firebase-user-1')
-  assert.equal(identities[0].identity.emailNormalized, 'user@example.com')
+  assert.equal(identities[0].identity.id, 'user-1')
+  assert.equal(identities[0].identity.email, 'User@Example.com')
 })

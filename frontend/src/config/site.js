@@ -88,13 +88,6 @@ export const pageMetadata = {
     robots: 'noindex,nofollow',
     canonical: '/forgot-password',
   },
-  'verify-email': {
-    title: 'Verify Your Email | JOJO HUB',
-    description:
-      'Confirm the email address for your JOJO HUB account.',
-    robots: 'noindex,nofollow',
-    canonical: '/verify-email',
-  },
   cart: {
     title: 'Your Cart | JOJO HUB',
     description: 'View and manage your shopping cart.',
@@ -106,6 +99,12 @@ export const pageMetadata = {
     description: 'Complete your purchase securely.',
     robots: 'noindex,nofollow',
     canonical: '/checkout',
+  },
+  confirmation: {
+    title: 'Order Confirmation | JOJO HUB',
+    description: 'Review the current status of your JOJO HUB order and payment.',
+    robots: 'noindex,nofollow',
+    canonical: '/checkout/confirmation',
   },
   account: {
     title: 'My Account | JOJO HUB',
@@ -142,6 +141,42 @@ export const pageMetadata = {
     description: 'Manage your account preferences and privacy settings.',
     robots: 'noindex,nofollow',
     canonical: '/account/settings',
+  },
+  refundRequest: {
+    title: 'Request a Refund | JOJO HUB',
+    description: 'Submit a refund request for an eligible delivered order.',
+    robots: 'noindex,nofollow',
+    canonical: '/account/refunds/request',
+  },
+  refundHistory: {
+    title: 'Refund Requests | JOJO HUB',
+    description: 'Track the status of your refund requests.',
+    robots: 'noindex,nofollow',
+    canonical: '/account/refunds',
+  },
+  refundDetail: {
+    title: 'Refund Details | JOJO HUB',
+    description: 'View the details and status of a refund request.',
+    robots: 'noindex,nofollow',
+    canonical: '/account/refunds',
+  },
+  disputeSubmission: {
+    title: 'Submit a Dispute | JOJO HUB',
+    description: 'Raise a dispute about an order.',
+    robots: 'noindex,nofollow',
+    canonical: '/account/disputes/new',
+  },
+  disputeHistory: {
+    title: 'Disputes | JOJO HUB',
+    description: 'Track your disputes and administrator responses.',
+    robots: 'noindex,nofollow',
+    canonical: '/account/disputes',
+  },
+  disputeDetail: {
+    title: 'Dispute Details | JOJO HUB',
+    description: 'View the details and status of a dispute.',
+    robots: 'noindex,nofollow',
+    canonical: '/account/disputes',
   },
 }
 

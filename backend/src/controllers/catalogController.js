@@ -8,6 +8,15 @@ function apiError(res, status, code, message, details) {
   })
 }
 
+function logReadFailure(operation, error) {
+  console.error('Catalog read failed', {
+    operation,
+    errorName: error?.name || 'Error',
+    errorCode: error?.code ?? 'UNKNOWN',
+    errorCodeName: error?.codeName,
+  })
+}
+
 function positiveInteger(value, fallback, maximum) {
   if (value == null || value === '') return fallback
   if (!/^\d+$/.test(String(value))) return null
@@ -79,7 +88,8 @@ export function createCatalogController(catalogService) {
           products: result.items,
           pagination: result.pagination,
         })
-      } catch {
+      } catch (error) {
+        logReadFailure('listProducts', error)
         return apiError(res, 500, 'CATALOGUE_READ_FAILED', 'The catalogue is temporarily unavailable.')
       }
     },
@@ -89,7 +99,8 @@ export function createCatalogController(catalogService) {
         const product = await catalogService.getProduct(req.params.identifier)
         if (!product) return apiError(res, 404, 'PRODUCT_NOT_FOUND', 'Product not found.')
         return res.json({ data: product })
-      } catch {
+      } catch (error) {
+        logReadFailure('getProduct', error)
         return apiError(res, 500, 'CATALOGUE_READ_FAILED', 'The catalogue is temporarily unavailable.')
       }
     },
@@ -98,7 +109,8 @@ export function createCatalogController(catalogService) {
       try {
         const categories = await catalogService.listCategories()
         return res.json({ data: categories })
-      } catch {
+      } catch (error) {
+        logReadFailure('listCategories', error)
         return apiError(res, 500, 'CATEGORY_READ_FAILED', 'Categories are temporarily unavailable.')
       }
     },
@@ -115,7 +127,8 @@ export function createCatalogController(catalogService) {
           products: result.items,
           pagination: result.pagination,
         })
-      } catch {
+      } catch (error) {
+        logReadFailure('getCategory', error)
         return apiError(res, 500, 'CATALOGUE_READ_FAILED', 'The catalogue is temporarily unavailable.')
       }
     },

@@ -7,7 +7,8 @@ import { loadEnv } from './config/env.js'
 import { connectDatabase, closeDatabase, getDatabase, isDatabaseConnected } from './config/db.js'
 import cookieParser from 'cookie-parser'
 import { AuthService } from './services/authService.js'
-import { csrfMiddleware, issueCsrfToken } from './middleware/csrf.js'
+import { EmailService } from './services/emailService.js'
+import { createCsrfMiddleware, issueCsrfToken } from './middleware/csrf.js'
 import healthRoutes from './routes/healthRoutes.js'
 import { createAuthRoutes } from './routes/authRoutes.js'
 import { createCatalogRoutes } from './routes/catalogRoutes.js'
@@ -28,20 +29,26 @@ import { createAdminOrderExpiryRoutes } from './routes/adminOrderExpiryRoutes.js
 import { createAdminPaymentReconciliationRoutes } from './routes/adminPaymentReconciliationRoutes.js'
 import { createAdminTransactionReconciliationRoutes } from './routes/adminTransactionReconciliationRoutes.js'
 import { createCustomerProfileRoutes } from './routes/customerProfileRoutes.js'
+import { createAddressRoutes } from './routes/addressRoutes.js'
 import { createCustomerOrderRoutes } from './routes/customerOrderRoutes.js'
 import { createCartRoutes } from './routes/cartRoutes.js'
 import { createTicketRoutes } from './routes/ticketRoutes.js'
 import { createAdminTicketRoutes } from './routes/adminTicketRoutes.js'
 import { createAdminSupplierRoutes } from './routes/adminSupplierRoutes.js'
+import { createAdminAliExpressRoutes } from './routes/adminAliExpressRoutes.js'
 import { createAdminRefundRoutes } from './routes/adminRefundRoutes.js'
 import { createAdminDisputeRoutes } from './routes/adminDisputeRoutes.js'
 import { createCustomerRefundRoutes } from './routes/customerRefundRoutes.js'
 import { createCustomerDisputeRoutes } from './routes/customerDisputeRoutes.js'
+import { createUserRoutes } from '../routes/userRoutes.js'
 import rateLimit from 'express-rate-limit'
 import { notFoundHandler, errorHandler } from './middleware/errorHandler.js'
 import { createAdminAuthMiddleware } from './middleware/rbacMiddleware.js'
+import { createAuthMiddleware } from './middleware/authMiddleware.js'
 
 const env = loadEnv()
+const corsOrigin = env.CORS_ORIGIN ||
+  (env.NODE_ENV === 'development' ? 'http://localhost:5173' : undefined)
 
 const app = express()
 
@@ -174,6 +181,11 @@ const adminSuppliersLimiter = rateLimit({
   max: 100,
   store: createRateLimitStore(),
 })
+const adminAliExpressLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 100,
+  store: createRateLimitStore(),
+})
 const adminOrderExpiryLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   max: 10,
@@ -206,14 +218,14 @@ const adminAuth = createAdminAuthMiddleware(env.JWT_SECRET)
 
 app.use(helmet())
 app.use(cors({
-  origin: env.CORS_ORIGIN ? env.CORS_ORIGIN.split(',') : true,
+  origin: corsOrigin ? corsOrigin.split(',') : true,
   credentials: true,
 }))
 app.use(cookieParser())
 app.use(express.json({ limit: '1mb' }))
 
 app.use('/api', healthRoutes)
-app.use(csrfMiddleware)
+app.use(createCsrfMiddleware(corsOrigin))
 app.get('/api/csrf-token', issueCsrfToken)
 
 export { app, env }
@@ -234,7 +246,7 @@ function dbRequiredMiddleware(req, res, next) {
   next()
 }
 
-export async function start(port) {
+export async function start(port, { emailService: suppliedEmailService } = {}) {
   if (app._hasErrorHandlers) {
     removeMountedHandler(notFoundHandler)
     removeMountedHandler(errorHandler)
@@ -252,6 +264,10 @@ export async function start(port) {
     removeMountedHandler(app._customerProfileRouter)
     app._customerProfileRouter = undefined
   }
+  if (typeof app._addressRouter !== 'undefined') {
+    removeMountedHandler(app._addressRouter)
+    app._addressRouter = undefined
+  }
   if (typeof app._customerOrderRouter !== 'undefined') {
     removeMountedHandler(app._customerOrderRouter)
     app._customerOrderRouter = undefined
@@ -263,6 +279,10 @@ export async function start(port) {
   if (typeof app._authRouter !== 'undefined') {
     removeMountedHandler(app._authRouter)
     app._authRouter = undefined
+  }
+  if (typeof app._versionedUserRouter !== 'undefined') {
+    removeMountedHandler(app._versionedUserRouter)
+    app._versionedUserRouter = undefined
   }
   if (typeof app._adminAuthRouter !== 'undefined') {
     removeMountedHandler(app._adminAuthRouter)
@@ -296,6 +316,14 @@ export async function start(port) {
     removeMountedHandler(app._adminActivityRouter)
     app._adminActivityRouter = undefined
   }
+  if (typeof app._adminOrderExpiryRouter !== 'undefined') {
+    removeMountedHandler(app._adminOrderExpiryRouter)
+    app._adminOrderExpiryRouter = undefined
+  }
+  if (typeof app._adminPaymentReconciliationRouter !== 'undefined') {
+    removeMountedHandler(app._adminPaymentReconciliationRouter)
+    app._adminPaymentReconciliationRouter = undefined
+  }
   if (typeof app._adminInventoryRouter !== 'undefined') {
     removeMountedHandler(app._adminInventoryRouter)
     app._adminInventoryRouter = undefined
@@ -315,6 +343,10 @@ export async function start(port) {
   if (typeof app._adminSuppliersRouter !== 'undefined') {
     removeMountedHandler(app._adminSuppliersRouter)
     app._adminSuppliersRouter = undefined
+  }
+  if (typeof app._adminAliExpressRouter !== 'undefined') {
+    removeMountedHandler(app._adminAliExpressRouter)
+    app._adminAliExpressRouter = undefined
   }
   if (typeof app._customerRefundRouter !== 'undefined') {
     removeMountedHandler(app._customerRefundRouter)
@@ -343,14 +375,21 @@ export async function start(port) {
     await Promise.all(rateLimitStores.map((store) => store.resetAll()))
     const db = getDatabase()
     const authService = new AuthService(db, env.JWT_SECRET, env.JWT_REFRESH_SECRET)
-    const authRouter = createAuthRoutes(authService, env.JWT_SECRET, authLimiter, refreshLimiter)
+    const emailService = suppliedEmailService || new EmailService(env)
+    const authOptions = { emailService }
+    const authRouter = createAuthRoutes(authService, env.JWT_SECRET, authLimiter, refreshLimiter, authOptions)
+    const versionedUserRouter = createUserRoutes(authService, env.JWT_SECRET, authLimiter, refreshLimiter, authOptions)
     app._authRouter = authRouter
+    app._versionedUserRouter = versionedUserRouter
     app.use('/api/auth', dbRequiredMiddleware, authRouter)
-    const catalogRouter = createCatalogRoutes(db)
-    const adminCatalogRouter = createAdminCatalogRoutes(db)
-    const customerProfileRouter = createCustomerProfileRoutes(db)
-    const customerOrderRouter = createCustomerOrderRoutes(db)
-    const cartRouter = createCartRoutes(db)
+    app.use('/api/v1/users', dbRequiredMiddleware, versionedUserRouter)
+    const customerAuth = createAuthMiddleware(env.JWT_SECRET)
+    const catalogRouter = createCatalogRoutes(db, { authenticate: customerAuth })
+    const adminCatalogRouter = createAdminCatalogRoutes(db, { authenticate: adminAuth })
+    const customerProfileRouter = createCustomerProfileRoutes(db, { authenticate: customerAuth })
+    const addressRouter = createAddressRoutes(db, { authenticate: customerAuth })
+    const customerOrderRouter = createCustomerOrderRoutes(db, { authenticate: customerAuth })
+    const cartRouter = createCartRoutes(db, { authenticate: customerAuth })
     const activityLogService = new (await import('./services/activityLogService.js')).ActivityLogService(db)
     const adminAuthRouter = createAdminAuthRoutes(db, {
       jwtSecret: env.JWT_SECRET,
@@ -377,20 +416,27 @@ export async function start(port) {
     const paymentReconciliationService = createPaymentReconciliationService({ orderRepository: new (await import('./repositories/orderRepository.js')).OrderRepository(db) })
     const adminPaymentReconciliationRouter = createAdminPaymentReconciliationRoutes(paymentReconciliationService, { adminAuth, rateLimiter: adminPaymentReconciliationLimiter })
     const adminAnalyticsRouter = createAdminAnalyticsRoutes(db, { activityLogService })
-    const ticketRouter = createTicketRoutes(db)
+    const ticketRouter = createTicketRoutes(db, { authenticate: customerAuth })
     const adminTicketRouter = createAdminTicketRoutes(db, { activityLogService })
     const adminSuppliersRouter = createAdminSupplierRoutes(db, {
       activityLogService,
       supplierProductRepository: new (await import('./repositories/supplierProductRepository.js')).SupplierProductRepository(db),
     })
-    const customerRefundRouter = createCustomerRefundRoutes(db)
-    const customerDisputeRouter = createCustomerDisputeRoutes(db)
+    const adminAliExpressRouter = createAdminAliExpressRoutes(db, {
+      activityLogService,
+      supplierProductRepository: new (await import('./repositories/supplierProductRepository.js')).SupplierProductRepository(db),
+      productRepository: new (await import('./repositories/productRepository.js')).ProductRepository(db),
+      env,
+    })
+    const customerRefundRouter = createCustomerRefundRoutes(db, { authenticate: customerAuth })
+    const customerDisputeRouter = createCustomerDisputeRoutes(db, { authenticate: customerAuth })
     const adminRefundRouter = createAdminRefundRoutes(db, { activityLogService })
     const adminDisputeRouter = createAdminDisputeRoutes(db)
     const adminTransactionReconciliationRouter = createAdminTransactionReconciliationRoutes(db, { activityLogService })
     app._catalogRouter = catalogRouter
     app._adminCatalogRouter = adminCatalogRouter
     app._customerProfileRouter = customerProfileRouter
+    app._addressRouter = addressRouter
     app._customerOrderRouter = customerOrderRouter
     app._cartRouter = cartRouter
     app._adminAuthRouter = adminAuthRouter
@@ -401,11 +447,14 @@ export async function start(port) {
     app._adminPromotionsRouter = adminPromotionsRouter
     app._adminSettingsRouter = adminSettingsRouter
     app._adminActivityRouter = adminActivityRouter
+    app._adminOrderExpiryRouter = adminOrderExpiryRouter
+    app._adminPaymentReconciliationRouter = adminPaymentReconciliationRouter
     app._adminInventoryRouter = adminInventoryRouter
     app._adminAnalyticsRouter = adminAnalyticsRouter
     app._ticketRouter = ticketRouter
     app._adminTicketRouter = adminTicketRouter
     app._adminSuppliersRouter = adminSuppliersRouter
+    app._adminAliExpressRouter = adminAliExpressRouter
     app._customerRefundRouter = customerRefundRouter
     app._customerDisputeRouter = customerDisputeRouter
     app._adminRefundRouter = adminRefundRouter
@@ -414,6 +463,7 @@ export async function start(port) {
     app.use('/api/catalog', dbRequiredMiddleware, catalogRouter)
     app.use('/api/admin/catalog', adminCatalogLimiter, dbRequiredMiddleware, adminCatalogRouter)
     app.use('/api/customer', dbRequiredMiddleware, customerProfileRouter)
+    app.use('/api/customer/addresses', dbRequiredMiddleware, addressRouter)
     app.use('/api/customer', dbRequiredMiddleware, customerOrderRouter)
     app.use('/api/customer', dbRequiredMiddleware, ticketRouter)
     app.use('/api/cart', dbRequiredMiddleware, cartRouter)
@@ -431,6 +481,7 @@ export async function start(port) {
     app.use('/api/admin/analytics', adminAnalyticsLimiter, dbRequiredMiddleware, adminAnalyticsRouter)
     app.use('/api/admin/support', adminSupportLimiter, dbRequiredMiddleware, adminTicketRouter)
     app.use('/api/admin/suppliers', adminSuppliersLimiter, dbRequiredMiddleware, adminSuppliersRouter)
+    app.use('/api/admin/aliexpress', adminAliExpressLimiter, dbRequiredMiddleware, adminAliExpressRouter)
     app.use('/api/customer/refunds', dbRequiredMiddleware, customerRefundRouter)
     app.use('/api/customer/disputes', dbRequiredMiddleware, customerDisputeRouter)
     app.use('/api/admin/refunds', adminRefundLimiter, dbRequiredMiddleware, adminRefundRouter)

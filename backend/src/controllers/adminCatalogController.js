@@ -15,7 +15,7 @@ function slugify(value) {
 }
 
 function actorId(req) {
-  return req.firebaseIdentity?.uid || req.admin?.id || 'system'
+  return req.user?.id || req.admin?.id || 'system'
 }
 
 export function createAdminCatalogController(productRepository, { activityLogService } = {}) {

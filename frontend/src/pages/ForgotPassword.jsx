@@ -57,7 +57,7 @@ export default function ForgotPassword() {
   const metadata = getPageMetadata('forgot-password')
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <SEO
         title={metadata.title}
         description={metadata.description}
@@ -147,6 +147,6 @@ export default function ForgotPassword() {
           </form>
         )}
       </div>
-    </main>
+    </div>
   )
 }

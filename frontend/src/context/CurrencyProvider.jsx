@@ -1,27 +1,33 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CurrencyContext } from './currencyContext'
 import { useAuth } from '../hooks/useAuth'
-import { loadExchangeRates } from '../services/exchangeRateService'
-import { getProfile, updateProfile } from '../services/profileService'
+import { loadExchangeRates, getDevelopmentFallbackRates } from '../services/exchangeRateService'
 import {
   BASE_CURRENCY,
+  DEFAULT_DISPLAY_CURRENCY,
   EMPTY_RATE_TABLE,
   canConvert,
   convertAmount,
   getRateStatus,
   isSupportedCurrency,
+  normalizeDisplayCurrency,
 } from '../utils/currency'
 import { formatPrice as formatCurrencyAmount } from '../utils/formatters'
 
 const CURRENCY_STORAGE_KEY = 'jojohub.currency'
 
+// Profile persistence is only needed for authenticated customers. Keep the
+// profile service (and its phone/country validation dependency) out of the
+// public homepage bundle until that path is actually used.
+const loadProfileService = () => import('../services/profileService')
+
 function readStoredCurrency() {
   try {
     const stored = window.localStorage.getItem(CURRENCY_STORAGE_KEY)
-    return isSupportedCurrency(stored) ? stored : BASE_CURRENCY
+    return normalizeDisplayCurrency(stored)
   } catch {
-    // Storage unavailable (private mode) — base currency.
-    return BASE_CURRENCY
+    // Storage unavailable (private mode) — use default display currency.
+    return DEFAULT_DISPLAY_CURRENCY
   }
 }
 
@@ -33,11 +39,26 @@ function saveStoredCurrency(currency) {
   }
 }
 
+// Determine if we're in development mode (same logic as exchangeRateService)
+function isDevelopmentMode() {
+  return import.meta.env.DEV || import.meta.env.VITE_CATALOG_MODE !== 'production'
+}
+
 export function CurrencyProvider({ children, loadRates = loadExchangeRates }) {
   const { user } = useAuth()
   const userId = user?.uid
   const [currency, setCurrencyState] = useState(readStoredCurrency)
-  const [rateTable, setRateTable] = useState(EMPTY_RATE_TABLE)
+  const [rateTable, setRateTable] = useState(() => {
+    // In development mode, provide immediate fallback rates so there's
+    // no race condition where shipping calculation runs before async load completes.
+    if (isDevelopmentMode()) {
+      return getDevelopmentFallbackRates()
+    }
+    return EMPTY_RATE_TABLE
+  })
+  const [preferenceSaveStatus, setPreferenceSaveStatus] = useState('idle')
+  const [preferenceSaveError, setPreferenceSaveError] = useState(null)
+  const preferenceWriteId = useRef(0)
 
   // Load the rate table from the configured (replaceable)
   // exchange-rate source. An unconfigured source leaves
@@ -62,7 +83,8 @@ export function CurrencyProvider({ children, loadRates = loadExchangeRates }) {
     if (!userId) return undefined
 
     let cancelled = false
-    getProfile(userId)
+    loadProfileService()
+      .then(({ getProfile }) => getProfile(userId))
       .then((profile) => {
         if (cancelled) return
         const preferred = profile?.preferredCurrency
@@ -85,13 +107,21 @@ export function CurrencyProvider({ children, loadRates = loadExchangeRates }) {
       if (!isSupportedCurrency(nextCurrency)) return false
       setCurrencyState(nextCurrency)
       saveStoredCurrency(nextCurrency)
+      setPreferenceSaveError(null)
+      setPreferenceSaveStatus(userId ? 'saving' : 'saved')
       if (userId) {
-        // The preference is already active locally and
-        // persisted for guests; a failed profile write is
-        // retried on the next profile save.
-        updateProfile(userId, {
-          preferredCurrency: nextCurrency,
-        }).catch(() => {})
+        const writeId = ++preferenceWriteId.current
+        loadProfileService()
+          .then(({ updateProfile }) => updateProfile(userId, { preferredCurrency: nextCurrency }))
+          .then(() => {
+            if (preferenceWriteId.current !== writeId) return
+            setPreferenceSaveStatus('saved')
+          })
+          .catch((error) => {
+            if (preferenceWriteId.current !== writeId) return
+            setPreferenceSaveError(error)
+            setPreferenceSaveStatus('error')
+          })
       }
       return true
     },
@@ -147,6 +177,8 @@ export function CurrencyProvider({ children, loadRates = loadExchangeRates }) {
       rateStatus: getRateStatus(rateTable),
       ratesUpdatedAt: rateTable.updatedAt,
       ratesSource: rateTable.source,
+      preferenceSaveStatus,
+      preferenceSaveError,
       formatPrice,
       convert,
       canConvert: conversionAvailable,
@@ -155,6 +187,8 @@ export function CurrencyProvider({ children, loadRates = loadExchangeRates }) {
       currency,
       setCurrency,
       rateTable,
+      preferenceSaveStatus,
+      preferenceSaveError,
       formatPrice,
       convert,
       conversionAvailable,

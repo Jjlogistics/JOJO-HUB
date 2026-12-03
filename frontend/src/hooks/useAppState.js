@@ -13,16 +13,38 @@ export function useCart() {
   const {
     cartItems,
     cartCount,
+    cart,
+    cartLoading,
+    cartError,
+    cartNotice,
+    clearCartNotice,
+    isServerCart,
+    refreshCart,
     addToCart,
     updateCartQuantity,
     removeFromCart,
+    clearCart,
   } = useApp()
-  return { cartItems, cartCount, addToCart, updateCartQuantity, removeFromCart }
+  return {
+    cartItems,
+    cartCount,
+    cart,
+    cartLoading,
+    cartError,
+    cartNotice,
+    clearCartNotice,
+    isServerCart,
+    refreshCart,
+    addToCart,
+    updateCartQuantity,
+    removeFromCart,
+    clearCart,
+  }
 }
 
 export function useWishlist() {
-  const { wishlistIds, isWishlisted, toggleWishlist, addToWishlist } = useApp()
-  return { wishlistIds, isWishlisted, toggleWishlist, addToWishlist }
+  const { wishlistIds, wishlistCount, displayableWishlistIds, isWishlisted, toggleWishlist, addToWishlist } = useApp()
+  return { wishlistIds, wishlistCount, displayableWishlistIds, isWishlisted, toggleWishlist, addToWishlist }
 }
 
 export function useAppState() {

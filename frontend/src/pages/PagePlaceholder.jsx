@@ -11,7 +11,7 @@ export default function PagePlaceholder({
   const metadata = seoKey ? getPageMetadata(seoKey, seoParams) : null
 
   return (
-    <>
+    <div className="page-shell">
       {metadata && (
         <SEO
           title={metadata.title}
@@ -20,13 +20,13 @@ export default function PagePlaceholder({
           canonical={metadata.canonical}
         />
       )}
-      <main className="page-shell">
+      <>
         <section className="page-placeholder">
           <span className="page-eyebrow">{eyebrow}</span>
           <h1>{title}</h1>
           <p>{description}</p>
         </section>
-      </main>
-    </>
+      </>
+    </div>
   )
 }

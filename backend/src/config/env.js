@@ -1,6 +1,19 @@
 import 'dotenv/config'
 import { z } from 'zod'
 
+const optionalTrimmedString = z.preprocess(
+  (value) => typeof value === 'string' && !value.trim() ? undefined : value,
+  z.string().trim().optional(),
+)
+const optionalEncryptionKey = z.preprocess(
+  (value) => typeof value === 'string' && !value.trim() ? undefined : value,
+  z.string().trim().min(32, 'ALIEXPRESS_ENCRYPTION_KEY must be at least 32 characters').optional(),
+)
+const optionalUrl = z.preprocess(
+  (value) => typeof value === 'string' && !value.trim() ? undefined : value,
+  z.string().url().optional(),
+)
+
 const envSchema = z.object({
   // Trim to tolerate copy-paste artifacts (leading/trailing whitespace or a
   // trailing newline) when the connection string is pasted into a host's
@@ -22,10 +35,17 @@ const envSchema = z.object({
   CORS_ORIGIN: z.string().optional(),
   JWT_SECRET: z.string().trim().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().trim().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
-  FIREBASE_PROJECT_ID: z.string().trim().optional(),
-  FIREBASE_EMULATOR_ENABLED: z.enum(['true', 'false']).default('false'),
-  FIREBASE_AUTH_EMULATOR_HOST: z.string().trim().optional(),
-  FIREBASE_USE_APPLICATION_DEFAULT_CREDENTIALS: z.enum(['true', 'false']).default('false'),
+  EMAIL_HOST: optionalTrimmedString,
+  EMAIL_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  EMAIL_USER: optionalTrimmedString,
+  EMAIL_PASS: z.string().optional(),
+  CLIENT_URL: optionalUrl,
+  FRONTEND_BASE_URL: optionalUrl,
+  ALIEXPRESS_APP_KEY: optionalTrimmedString,
+  ALIEXPRESS_APP_SECRET: optionalTrimmedString,
+  ALIEXPRESS_ENCRYPTION_KEY: optionalEncryptionKey,
+  ALIEXPRESS_API_BASE_URL: z.string().url().default('https://api-sg.aliexpress.com'),
+  ALIEXPRESS_REDIRECT_URI: optionalUrl,
 }).refine((data) => {
   if (!data.CORS_ORIGIN) return true
   const origins = data.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
@@ -47,6 +67,13 @@ const envSchema = z.object({
       code: 'custom',
       message: 'JWT_SECRET and JWT_REFRESH_SECRET must be different',
       path: ['JWT_REFRESH_SECRET'],
+    })
+  }
+  if (Boolean(data.EMAIL_USER) !== Boolean(data.EMAIL_PASS)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'EMAIL_USER and EMAIL_PASS must be configured together',
+      path: ['EMAIL_USER'],
     })
   }
 })

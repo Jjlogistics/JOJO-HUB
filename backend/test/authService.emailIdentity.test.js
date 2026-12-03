@@ -68,7 +68,7 @@ test('registration does not call ensureIndexes during a request', async () => {
   assert.equal(Object.hasOwn(result, '_id'), false)
 })
 
-test('registration preserves duplicate-key handling on create conflict', async () => {
+test('registration maps create-time duplicate-key conflicts to an actionable auth error', async () => {
   const service = new AuthService({ collection: () => ({}) }, 'a'.repeat(32), 'b'.repeat(32))
   service.users = {
     async findByEmailNormalized() {
@@ -81,18 +81,17 @@ test('registration preserves duplicate-key handling on create conflict', async (
     },
   }
 
-  // Preserves existing behavior: create-time duplicate surfaces as the repository error.
   await assert.rejects(
     () => service.register({
       email: 'dup@example.com',
       password: 'valid-test-password',
       name: 'Dup User',
     }),
-    (error) => error?.code === 'duplicate-key',
+    (error) => error?.code === 'EMAIL_ALREADY_EXISTS',
   )
 })
 
-test('public auth user data omits Mongo and Firebase identity internals', () => {
+test('public auth user data omits storage and token internals', () => {
   const service = new AuthService({ collection: () => ({}) }, 'a'.repeat(32), 'b'.repeat(32))
   const publicUser = service.sanitize({
     _id: 'mongo-object-id',
@@ -106,7 +105,10 @@ test('public auth user data omits Mongo and Firebase identity internals', () => 
   })
 
   assert.deepEqual(publicUser, {
+    id: 'mongo-object-id',
+    uid: 'mongo-object-id',
     email: 'person@example.com',
     role: 'customer',
+    displayName: '',
   })
 })

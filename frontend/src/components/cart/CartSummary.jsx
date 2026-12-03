@@ -2,22 +2,46 @@ import { Link } from 'react-router-dom'
 import { useCurrency } from '../../hooks/useCurrency'
 import CurrencyNotice from '../common/CurrencyNotice'
 import { hasUnavailableCartPrices } from '../../utils/cartPricing'
+import { useTranslation } from 'react-i18next'
 
-export default function CartSummary({ subtotals, cartItems = [] }) {
+function hasServerUnavailable(items = []) {
+  return items.some((item) => item?.purchasable === false || !Number.isSafeInteger(item?.unitPriceKobo))
+}
+
+export default function CartSummary({
+  subtotals,
+  cartItems = [],
+  promotionPreview = null,
+  isServerCart = false,
+  serverSubtotalKobo = null,
+}) {
+  const { t } = useTranslation()
   const { formatPrice } = useCurrency()
-  const entries = Object.entries(subtotals || {})
-  const hasUnavailablePrices = hasUnavailableCartPrices(cartItems)
+  const hasAuthoritativePreview = promotionPreview?.status === 'ready'
+  const hasUnavailablePrices = isServerCart ? hasServerUnavailable(cartItems) : hasUnavailableCartPrices(cartItems)
+  const serverBase = isServerCart && Number.isSafeInteger(serverSubtotalKobo) ? serverSubtotalKobo : null
+  const entries = hasAuthoritativePreview
+    ? [['NGN', promotionPreview.subtotalKobo / 100]]
+    : serverBase !== null
+      ? [['NGN', serverBase / 100]]
+      : Object.entries(subtotals || {})
+  const welcomePromotion = hasAuthoritativePreview ? promotionPreview.welcomePromotion : null
 
   return (
     <aside className="cart-summary" aria-labelledby="cart-summary-heading">
       <h2 id="cart-summary-heading" className="cart-summary-title">
-        Order Summary
+        {t('checkout.orderSummary')}
       </h2>
+      <div aria-live="polite" aria-atomic="true" className="sr-only" id="cart-summary-live">
+        {hasAuthoritativePreview && welcomePromotion?.discountKobo > 0 && t('cart.welcomeDiscountApplied', { discount: formatPrice(welcomePromotion.discountKobo / 100, 'NGN').text })}
+        {hasUnavailablePrices && t('cart.checkoutUnavailable')}
+        {!hasUnavailablePrices && t('cart.checkoutAvailable')}
+      </div>
       <dl className="cart-summary-rows">
         {entries.map(([sourceCurrency, amount]) => (
           <div className="cart-summary-row" key={sourceCurrency}>
             <dt className="cart-summary-label">
-              Subtotal
+              {t('checkout.subtotal')}
               {entries.length > 1 ? ` (${sourceCurrency})` : ''}
             </dt>
             <dd className="cart-summary-value">
@@ -25,45 +49,53 @@ export default function CartSummary({ subtotals, cartItems = [] }) {
             </dd>
           </div>
         ))}
+        {welcomePromotion?.discountKobo > 0 && (
+          <div className="cart-summary-row">
+            <dt className="cart-summary-label">{t('cart.welcomeDiscount')}</dt>
+            <dd className="cart-summary-value">
+              -{formatPrice(welcomePromotion.discountKobo / 100, 'NGN').text}
+            </dd>
+          </div>
+        )}
         <div className="cart-summary-row">
-          <dt className="cart-summary-label">Shipping</dt>
+          <dt className="cart-summary-label">{t('cart.shipping')}</dt>
           <dd className="cart-summary-value cart-summary-shipping">
-            Calculated at checkout
+            {t('cart.calculatedAtCheckout')}
           </dd>
         </div>
       </dl>
       <div className="cart-summary-divider" aria-hidden="true" />
       <div className="cart-summary-total">
-        <span className="cart-summary-total-label">Total</span>
+        <span className="cart-summary-total-label">{t('cart.total')}</span>
         <span className="cart-summary-total-value">
-          {hasUnavailablePrices ? 'Price unavailable' : null}
-          {!hasUnavailablePrices && entries.map(([sourceCurrency, amount]) => (
-            <span
-              key={sourceCurrency}
-              className="cart-summary-total-amount"
-            >
+          {hasUnavailablePrices ? t('cart.priceUnavailable') : null}
+          {!hasUnavailablePrices && hasAuthoritativePreview && (
+            <span className="cart-summary-total-amount">
+              {formatPrice((promotionPreview.subtotalKobo - (welcomePromotion?.discountKobo || 0)) / 100, 'NGN').text}
+            </span>
+          )}
+          {!hasUnavailablePrices && !hasAuthoritativePreview && entries.map(([sourceCurrency, amount]) => (
+            <span key={sourceCurrency} className="cart-summary-total-amount">
               {formatPrice(amount, sourceCurrency).text}
             </span>
           ))}
         </span>
       </div>
       {entries.map(([sourceCurrency]) => (
-        <CurrencyNotice
-          key={sourceCurrency}
-          sourceCurrency={sourceCurrency}
-        />
+        <CurrencyNotice key={sourceCurrency} sourceCurrency={sourceCurrency} />
       ))}
-      <p className="cart-summary-note">
-        Shipping fees are calculated after you provide your
-        delivery address.
-      </p>
+      <p className="cart-summary-note">{t('cart.shippingThreshold')}</p>
+      {promotionPreview?.status === 'loading' && (
+        <p className="cart-summary-note" role="status">{t('cart.checkingPromotions')}</p>
+      )}
+      {promotionPreview?.status === 'error' && (
+        <p className="cart-summary-note" role="status">{t('cart.promotionUnavailable')}</p>
+      )}
       {hasUnavailablePrices ? (
-        <p className="cart-summary-note" role="status">
-          Remove items without a confirmed catalog price before continuing.
-        </p>
+        <p className="cart-summary-note" role="status">{t('cart.removeUnpriced')}</p>
       ) : (
         <Link to="/checkout" className="btn btn-primary cart-summary-checkout">
-          Proceed to Checkout
+          {t('cart.proceedCheckout')}
         </Link>
       )}
     </aside>

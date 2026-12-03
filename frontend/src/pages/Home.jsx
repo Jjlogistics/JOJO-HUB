@@ -1,7 +1,7 @@
 import Hero from '../components/home/Hero'
 import FeaturedCategories from '../components/home/FeaturedCategories'
 import NewArrivals from '../components/home/NewArrivals'
-import BestSellers from '../components/home/BestSellers'
+import FeaturedProducts from '../components/home/FeaturedProducts'
 import SpecialDelivery from '../components/home/SpecialDelivery'
 import PersonalizedProducts from '../components/home/PersonalizedProducts'
 import WhyJojoHub from '../components/home/WhyJojoHub'
@@ -11,20 +11,22 @@ import JoinUs from '../components/home/JoinUs'
 import FinalCTA from '../components/home/FinalCTA'
 import SEO from '../components/seo/SEO'
 import { pageMetadata } from '../config/site'
+import { useTranslation } from 'react-i18next'
 
 export default function Home() {
+  const { t } = useTranslation()
   return (
     <>
       <SEO
-        title={pageMetadata.home.title}
-        description={pageMetadata.home.description}
+        title={t('home.seoTitle', { defaultValue: pageMetadata.home.title })}
+        description={t('home.seoDescription', { defaultValue: pageMetadata.home.description })}
         canonical={pageMetadata.home.canonical}
         robots={pageMetadata.home.robots}
       />
       <Hero />
       <FeaturedCategories />
       <NewArrivals />
-      <BestSellers />
+      <FeaturedProducts />
       <SpecialDelivery />
       <PersonalizedProducts />
       <WhyJojoHub />

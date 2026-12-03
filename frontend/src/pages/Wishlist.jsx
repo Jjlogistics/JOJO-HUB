@@ -22,7 +22,7 @@ export default function Wishlist() {
   ]
 
   return (
-    <main className="wishlist-page">
+    <div className="wishlist-page">
       <SEO
         title={metadata.title}
         description={metadata.description}
@@ -30,9 +30,9 @@ export default function Wishlist() {
         robots={metadata.robots}
       />
       <div className="container">
-        <nav className="wishlist-breadcrumbs" aria-label="Breadcrumb">
+        <div className="wishlist-breadcrumbs">
           <Breadcrumbs items={breadcrumbItems} />
-        </nav>
+        </div>
         <header className="wishlist-header">
           <h1 className="wishlist-title">My Wishlist</h1>
           <p className="wishlist-result-count" aria-live="polite">
@@ -72,6 +72,6 @@ export default function Wishlist() {
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }

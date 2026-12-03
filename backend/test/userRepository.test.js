@@ -53,7 +53,7 @@ test('ambiguous legacy email matches are rejected instead of selecting an arbitr
   )
 })
 
-test('user indexes enforce unique email, normalized email and Firebase UID identities', async () => {
+test('user indexes enforce unique email and normalized email identities', async () => {
   const db = makeDb()
   const repository = new UserRepository(db)
   await repository.ensureIndexes()
@@ -61,7 +61,6 @@ test('user indexes enforce unique email, normalized email and Firebase UID ident
   assert.deepEqual(db.calls.indexes, [
     { key: { email: 1 }, options: { unique: true } },
     { key: { emailNormalized: 1 }, options: { unique: true, sparse: true } },
-    { key: { firebaseUid: 1 }, options: { unique: true, sparse: true } },
   ])
   assert.equal(Object.hasOwn(db.calls.indexes[0].options, 'sparse'), false)
 })

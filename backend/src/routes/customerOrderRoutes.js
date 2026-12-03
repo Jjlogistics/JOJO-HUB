@@ -1,13 +1,15 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuthMiddleware.js'
 import { createCustomerOrderController } from '../controllers/customerOrderController.js'
 import { OrderRepository } from '../repositories/orderRepository.js'
 
 export function createCustomerOrderRoutes(db, {
-  authenticate = createFirebaseAuthMiddleware(),
+  authenticate,
   orderRepository,
 } = {}) {
+  if (typeof authenticate !== 'function') {
+    throw new Error('authenticate middleware is required for customer order routes.')
+  }
   const router = Router()
   const limiter = rateLimit({
     windowMs: 60 * 1000,

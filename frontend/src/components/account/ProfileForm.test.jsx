@@ -1,14 +1,15 @@
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import ProfileForm from './ProfileForm'
 import { AuthProvider } from '../../context/AuthProvider'
 import { CurrencyProvider } from '../../context/CurrencyProvider'
+import { EMPTY_RATE_TABLE } from '../../utils/currency'
 
-function renderForm(props = {}) {
+function renderForm(props = {}, loadRates) {
   return render(
     <AuthProvider>
-      <CurrencyProvider>
+      <CurrencyProvider loadRates={loadRates}>
         <ProfileForm onSubmit={() => {}} {...props} />
       </CurrencyProvider>
     </AuthProvider>,
@@ -37,6 +38,31 @@ async function selectCountry(user, countryName) {
 }
 
 describe('ProfileForm country and phone integration', () => {
+  it('shows the customer name as read-only and omits it from profile edits', async () => {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn()
+    renderForm({
+      initialValues: {
+        firstName: 'Ada',
+        lastName: 'Ojo',
+        country: 'NG',
+        phone: '+2348031234567',
+        preferredCurrency: 'NGN',
+      },
+      onSubmit,
+    })
+
+    expect(screen.getByTestId('profile-customer-name')).toHaveTextContent('Ada Ojo')
+    expect(screen.queryByLabelText('First Name')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Last Name')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Save Changes' }))
+
+    expect(onSubmit).toHaveBeenCalledOnce()
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('firstName')
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('lastName')
+  })
+
   it('places Country before Phone Number', () => {
     renderForm()
     const countryLabel = screen.getByText('Country')
@@ -88,11 +114,12 @@ describe('ProfileForm country and phone integration', () => {
     // The same digits are not a valid US number: the
     // error appears but the entered digits are kept.
     await selectCountry(user, 'United States')
+    const phoneInputAfter = screen.getByLabelText(/Phone Number/)
     expect(
       screen.getByText('Enter a valid phone number for the selected country.'),
     ).toBeInTheDocument()
-    expect(phoneInput).toHaveValue('08031234567')
-    expect(phoneInput).toHaveAttribute('aria-invalid', 'true')
+    expect(phoneInputAfter).toHaveValue('08031234567')
+    expect(phoneInputAfter).toHaveAttribute('aria-invalid', 'true')
   })
 
   it('clears the phone error when the country change makes it valid', async () => {
@@ -125,9 +152,16 @@ describe('ProfileForm country and phone integration', () => {
   it('submits the phone number in international format', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
-    renderForm({ onSubmit })
-    await user.type(screen.getByLabelText(/First Name/), 'Chinedu')
-    await user.type(screen.getByLabelText(/Last Name/), 'Okafor')
+    renderForm({
+      onSubmit,
+      initialValues: {
+        firstName: 'Chinedu',
+        lastName: 'Okafor',
+        country: '',
+        phone: '',
+        preferredCurrency: 'NGN',
+      },
+    })
     await selectCountry(user, 'Nigeria')
     await user.type(screen.getByLabelText(/Phone Number/), '08031234567')
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
@@ -136,25 +170,25 @@ describe('ProfileForm country and phone integration', () => {
     const submitted = onSubmit.mock.calls[0][0]
     expect(submitted.phone).toBe('+2348031234567')
     expect(submitted.country).toBe('NG')
+    expect(submitted).not.toHaveProperty('firstName')
+    expect(submitted).not.toHaveProperty('lastName')
   })
 
-  it('blocks submission and focuses the first invalid field', async () => {
+  it('blocks submission and focuses the first invalid editable field', async () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
     renderForm({ onSubmit })
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
     expect(onSubmit).not.toHaveBeenCalled()
-    expect(screen.getByText('First name is required.')).toBeInTheDocument()
-    // Both the country field and the phone validation
-    // report the missing country.
-    expect(screen.getAllByText('Please select your country.').length).toBe(2)
+    expect(screen.getAllByText('Please select your country.')).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /^Country/ })).toHaveFocus()
   })
 })
 
 describe('ProfileForm currency preference', () => {
   it('offers NGN, USD and EUR with NGN selected by default', () => {
     renderForm()
-    const currencySelect = screen.getByLabelText('Preferred Currency')
+    const currencySelect = screen.getByLabelText('Display currency')
     expect(currencySelect.tagName).toBe('SELECT')
     expect(currencySelect).toHaveValue('NGN')
     const options = Array.from(
@@ -171,12 +205,10 @@ describe('ProfileForm currency preference', () => {
     const user = userEvent.setup()
     const onSubmit = vi.fn()
     renderForm({ onSubmit })
-    await user.type(screen.getByLabelText(/First Name/), 'Ada')
-    await user.type(screen.getByLabelText(/Last Name/), 'Ojo')
     await selectCountry(user, 'Nigeria')
     await user.type(screen.getByLabelText(/Phone Number/), '08031234567')
     await user.selectOptions(
-      screen.getByLabelText('Preferred Currency'),
+      screen.getByLabelText('Display currency'),
       'USD',
     )
     await user.click(screen.getByRole('button', { name: 'Save Changes' }))
@@ -206,12 +238,14 @@ describe('ProfileForm currency preference', () => {
     ).toBeInTheDocument()
   })
 
-  it('explains that conversion is unavailable until rates are configured', () => {
-    renderForm()
-    expect(
-      screen.getByText(
-        /Prices are shown in their original currency until verified exchange rates are available/,
-      ),
-    ).toBeInTheDocument()
+  it('explains that conversion is unavailable until rates are configured', async () => {
+    renderForm({}, async () => ({ ...EMPTY_RATE_TABLE }))
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Prices are shown in their original currency until verified exchange rates are available/,
+        ),
+      ).toBeInTheDocument(),
+    )
   })
 })

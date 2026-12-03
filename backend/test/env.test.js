@@ -2,7 +2,19 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { loadEnv } from '../src/config/env.js'
 
-const secretKeys = ['MONGODB_URI', 'JWT_SECRET', 'JWT_REFRESH_SECRET', 'MONGODB_DATABASE', 'NODE_ENV']
+const secretKeys = [
+  'MONGODB_URI',
+  'JWT_SECRET',
+  'JWT_REFRESH_SECRET',
+  'MONGODB_DATABASE',
+  'NODE_ENV',
+  'EMAIL_HOST',
+  'EMAIL_PORT',
+  'EMAIL_USER',
+  'EMAIL_PASS',
+  'CLIENT_URL',
+  'FRONTEND_BASE_URL',
+]
 
 function restoreEnvironment(snapshot) {
   for (const key of secretKeys) {
@@ -101,6 +113,48 @@ test('environment configuration rejects a MongoDB URI that is only whitespace', 
     process.env.JWT_SECRET = 'access-test-secret-0123456789abcdef'
     process.env.JWT_REFRESH_SECRET = 'refresh-test-secret-fedcba9876543210'
     assert.throws(() => loadEnv(), /MONGODB_URI is required/)
+  } finally {
+    restoreEnvironment(snapshot)
+  }
+})
+
+test('environment configuration accepts email credentials and client URL', () => {
+  const snapshot = Object.fromEntries(secretKeys.map((key) => [key, process.env[key]]))
+  try {
+    process.env.MONGODB_URI = 'mongodb://isolated.example.invalid/test'
+    process.env.MONGODB_DATABASE = 'jojohub_test'
+    process.env.NODE_ENV = 'test'
+    process.env.JWT_SECRET = 'access-test-secret-0123456789abcdef'
+    process.env.JWT_REFRESH_SECRET = 'refresh-test-secret-fedcba9876543210'
+    process.env.EMAIL_HOST = 'smtp.example.test'
+    process.env.EMAIL_PORT = '465'
+    process.env.EMAIL_USER = 'noreply@example.test'
+    process.env.EMAIL_PASS = 'smtp-test-password'
+    process.env.CLIENT_URL = 'https://store.example.test'
+
+    const env = loadEnv()
+    assert.equal(env.EMAIL_HOST, 'smtp.example.test')
+    assert.equal(env.EMAIL_PORT, 465)
+    assert.equal(env.EMAIL_USER, 'noreply@example.test')
+    assert.equal(env.EMAIL_PASS, 'smtp-test-password')
+    assert.equal(env.CLIENT_URL, 'https://store.example.test')
+  } finally {
+    restoreEnvironment(snapshot)
+  }
+})
+
+test('environment configuration requires EMAIL_USER and EMAIL_PASS together', () => {
+  const snapshot = Object.fromEntries(secretKeys.map((key) => [key, process.env[key]]))
+  try {
+    process.env.MONGODB_URI = 'mongodb://isolated.example.invalid/test'
+    process.env.MONGODB_DATABASE = 'jojohub_test'
+    process.env.NODE_ENV = 'test'
+    process.env.JWT_SECRET = 'access-test-secret-0123456789abcdef'
+    process.env.JWT_REFRESH_SECRET = 'refresh-test-secret-fedcba9876543210'
+    process.env.EMAIL_USER = 'noreply@example.test'
+    delete process.env.EMAIL_PASS
+
+    assert.throws(() => loadEnv(), /EMAIL_USER and EMAIL_PASS must be configured together/)
   } finally {
     restoreEnvironment(snapshot)
   }

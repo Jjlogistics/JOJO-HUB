@@ -1,4 +1,6 @@
-export const countries = [
+import { getCountries, getCountryCallingCode } from 'libphonenumber-js'
+
+const configuredCountries = [
   { code: 'US', name: 'United States', callingCode: '+1', commonNames: ['USA', 'United States of America'] },
   { code: 'CA', name: 'Canada', callingCode: '+1', commonNames: [] },
   { code: 'GB', name: 'United Kingdom', callingCode: '+44', commonNames: ['UK', 'Great Britain'] },
@@ -165,6 +167,22 @@ export const countries = [
   { code: 'VA', name: 'Vatican City', callingCode: '+379', commonNames: [] },
   { code: 'LI', name: 'Liechtenstein', callingCode: '+423', commonNames: [] },
 ]
+
+const countriesByCode = new Map(configuredCountries.map((country) => [country.code, country]))
+const englishCountryNames = new Intl.DisplayNames(['en'], { type: 'region' })
+
+getCountries().forEach((code) => {
+  if (countriesByCode.has(code)) return
+
+  countriesByCode.set(code, {
+    code,
+    name: englishCountryNames.of(code) || code,
+    callingCode: `+${getCountryCallingCode(code)}`,
+    commonNames: [],
+  })
+})
+
+export const countries = [...countriesByCode.values()]
 
 export function getCountryByCode(code) {
   return countries.find((country) => country.code === code) || null

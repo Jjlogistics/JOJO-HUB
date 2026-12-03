@@ -2,8 +2,10 @@ import { useRef, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ChevronDown, Grid } from 'lucide-react'
 import { categories } from '../../data/categories'
+import { useTranslation } from 'react-i18next'
 
 export default function CategoryMenu({ className = '' }) {
+  const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const triggerRef = useRef(null)
   const menuRef = useRef(null)
@@ -44,7 +46,7 @@ export default function CategoryMenu({ className = '' }) {
   }
 
   return (
-    <div className={`category-menu ${className}`} role="navigation" aria-label="Product categories">
+    <div className={`category-menu ${className}`} role="navigation" aria-label={t('header.productCategories')}>
       <button
         ref={triggerRef}
         type="button"
@@ -55,7 +57,7 @@ export default function CategoryMenu({ className = '' }) {
         onClick={toggleMenu}
       >
         <Grid size={18} className="icon" aria-hidden="true" />
-        <span className="trigger-label">Categories</span>
+        <span className="trigger-label">{t('header.categoriesTitle')}</span>
         <ChevronDown size={16} className={`chevron ${isOpen ? 'open' : ''}`} aria-hidden="true" />
       </button>
 
@@ -83,7 +85,7 @@ export default function CategoryMenu({ className = '' }) {
             </div>
             <div className="mega-menu-footer">
               <Link to="/categories" className="view-all-link" onClick={closeMenu}>
-                View all categories
+                {t('header.viewAllCategories')}
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
                   <line x1="5" y1="12" x2="19" y2="12" />
                   <polyline points="12 5 19 12 12 19" />

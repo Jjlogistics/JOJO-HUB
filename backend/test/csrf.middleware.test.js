@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { connectTestDb, cleanupTestUsers, generateIdentity, startBackend, createClient } from './authHarness.js'
+import {
+  connectTestDb,
+  cleanupTestUsers,
+  generateIdentity,
+  startBackend,
+  createClient,
+  verifyTestEmail,
+} from './authHarness.js'
 
 const VALID_ORIGIN = 'http://localhost:5173'
 const INVALID_ORIGIN = 'http://evil.com'
@@ -10,6 +17,7 @@ async function setup() {
   const { client, db } = await connectTestDb()
   const backend = await startBackend({ port: 0 })
   const clientHttp = createClient(backend.baseUrl)
+  clientHttp.backend = backend
   return { client, db, backend, clientHttp }
 }
 
@@ -24,6 +32,7 @@ async function register(clientHttp, id, origin) {
 }
 
 async function login(clientHttp, id, origin) {
+  await verifyTestEmail(clientHttp.backend, clientHttp, id.email)
   const headers = { 'content-type': 'application/json' }
   if (origin) headers.origin = origin
   return await clientHttp.request('/api/auth/login', {

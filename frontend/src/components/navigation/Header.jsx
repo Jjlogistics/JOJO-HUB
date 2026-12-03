@@ -1,22 +1,15 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import { Menu } from 'lucide-react'
 import Logo from './Logo'
 import SearchBar from './SearchBar'
 import HeaderActions from './HeaderActions'
 import DesktopNavigation from './DesktopNavigation'
 import MobileNavigation from './MobileNavigation'
+import { useTranslation } from 'react-i18next'
 
 export default function Header({ cartCount = 0, wishlistCount = 0 }) {
+  const { t } = useTranslation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
-  const [isScrolled, setIsScrolled] = useState(false)
-
-  useEffect(() => {
-    function handleScroll() {
-      setIsScrolled(window.scrollY > 10)
-    }
-    window.addEventListener('scroll', handleScroll, { passive: true })
-    return () => window.removeEventListener('scroll', handleScroll)
-  }, [])
 
   function openMobileMenu() {
     setMobileMenuOpen(true)
@@ -27,7 +20,7 @@ export default function Header({ cartCount = 0, wishlistCount = 0 }) {
   }
 
   return (
-    <header className={`site-header ${isScrolled ? 'scrolled' : ''}`} role="banner">
+    <header className="site-header" role="banner">
       <div className="header-container">
         <div className="header-top-row">
           <div className="header-left">
@@ -35,7 +28,7 @@ export default function Header({ cartCount = 0, wishlistCount = 0 }) {
               type="button"
               className="mobile-menu-button"
               onClick={openMobileMenu}
-              aria-label="Open navigation menu"
+              aria-label={t('header.openNavigationMenu')}
               aria-expanded={mobileMenuOpen}
               aria-controls="mobile-nav-panel"
             >
@@ -49,7 +42,10 @@ export default function Header({ cartCount = 0, wishlistCount = 0 }) {
           </div>
 
           <div className="header-right">
-            <HeaderActions cartCount={cartCount} wishlistCount={wishlistCount} />
+            <HeaderActions 
+              cartCount={cartCount} 
+              wishlistCount={wishlistCount} 
+            />
           </div>
         </div>
 

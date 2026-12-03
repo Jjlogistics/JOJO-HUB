@@ -1,6 +1,10 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Check, ChevronDown, Search } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { countries } from '../../data/countries'
+
+const sortedCountries = [...new Map(countries.map((country) => [country.code, country])).values()]
+  .sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
 
 function flagClass(countryCode) {
   return `fi fi-${String(countryCode).toLowerCase()}`
@@ -16,6 +20,7 @@ export default function CountrySelect({
   labelClassName = 'form-label',
   fieldRef,
 }) {
+  const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
@@ -29,12 +34,12 @@ export default function CountrySelect({
   const listRef = useRef(null)
   const buttonRef = useRef(null)
 
-  const selected = countries.find((country) => country.code === value) || null
+  const selected = sortedCountries.find((country) => country.code === value) || null
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase()
-    if (!term) return countries
-    return countries.filter(
+    if (!term) return sortedCountries
+    return sortedCountries.filter(
       (country) =>
         country.name.toLowerCase().includes(term) ||
         country.code.toLowerCase().includes(term) ||
@@ -187,7 +192,7 @@ export default function CountrySelect({
           </>
         ) : (
           <span id={selectionId} className="country-select-placeholder">
-            Select your country
+            {t('common.selectCountry')}
           </span>
         )}
         <ChevronDown size={16} aria-hidden="true" className="country-select-chevron" />
@@ -204,18 +209,18 @@ export default function CountrySelect({
               value={query}
               onChange={handleSearchChange}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Search country or code"
+              placeholder={t('common.searchCountryPlaceholder')}
               role="combobox"
               aria-expanded={isOpen}
               aria-controls={listboxId}
               aria-autocomplete="list"
               aria-activedescendant={activeOptionId}
-              aria-label="Search countries"
+              aria-label={t('common.searchCountries')}
             />
           </span>
           {filtered.length === 0 ? (
             <p className="country-select-empty" role="status">
-              No countries match “{query}”.
+              {t('common.noCountriesMatch', { query })}
             </p>
           ) : (
             <ul

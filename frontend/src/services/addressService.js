@@ -1,34 +1,20 @@
-import {
-  collection,
-  doc,
-  getDocs,
-  query,
-  orderBy,
-  writeBatch,
-  serverTimestamp,
-} from 'firebase/firestore'
-import { db, isConfigured } from './firebase'
+import { apiClient } from './apiClient'
 import { getCountryByCode } from '../data/countries'
 import { toInternationalPhone } from '../utils/phoneValidation'
-import { createFirestoreError } from '../utils/firestoreErrors'
+
+export const MAX_SAVED_ADDRESSES = 15
 
 const ADDRESS_LABELS = ['Home', 'Work', 'Other']
 
-function assertFirestore() {
-  if (!isConfigured || !db) {
-    throw createFirestoreError('firestore/not-configured')
-  }
-}
-
 function assertUid(uid) {
   if (typeof uid !== 'string' || uid.length === 0) {
-    throw createFirestoreError('firestore/no-user')
+    throw new Error('A signed-in account is required.')
   }
 }
 
 function assertAddressId(addressId) {
   if (typeof addressId !== 'string' || addressId.length === 0) {
-    throw createFirestoreError('firestore/no-address')
+    throw new Error('A valid address identifier is required.')
   }
 }
 
@@ -67,130 +53,44 @@ function normalizeAddressInput(input) {
   ]
   const hasEmptyRequired = required.some((field) => !normalized[field])
   if (hasEmptyRequired) {
-    throw createFirestoreError('firestore/validation')
+    throw new Error('Address is missing required fields.')
   }
 
   return normalized
 }
 
-function addressesRef(uid) {
-  return collection(db, 'users', uid, 'addresses')
-}
-
 export async function listAddresses(uid) {
-  assertFirestore()
   assertUid(uid)
-
-  const snapshot = await getDocs(
-    query(addressesRef(uid), orderBy('createdAt', 'asc')),
-  )
-  return snapshot.docs.map((document) => ({
-    id: document.id,
-    ...document.data(),
-  }))
-}
-
-async function refreshDefaultFlags(batch, uid, keepDefaultId) {
-  const existing = await listAddresses(uid)
-  existing.forEach((address) => {
-    if (address.id === keepDefaultId) return
-    batch.update(doc(addressesRef(uid), address.id), {
-      isDefault: false,
-      updatedAt: serverTimestamp(),
-    })
-  })
+  const response = await apiClient.get('/api/customer/addresses')
+  if (!Array.isArray(response?.data)) throw new Error('Address service returned an invalid list.')
+  return response.data
 }
 
 export async function addAddress(uid, input) {
-  assertFirestore()
   assertUid(uid)
-
   const data = normalizeAddressInput(input)
-  const collectionRef = addressesRef(uid)
-  const newRef = doc(collectionRef)
-  const batch = writeBatch(db)
-
-  batch.set(newRef, {
-    ...data,
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  })
-
-  if (data.isDefault) {
-    await refreshDefaultFlags(batch, uid, newRef.id)
-  }
-
-  await batch.commit()
-  return { id: newRef.id }
+  const response = await apiClient.post('/api/customer/addresses', data)
+  return response?.data
 }
 
 export async function updateAddress(uid, addressId, input) {
-  assertFirestore()
   assertUid(uid)
   assertAddressId(addressId)
-
   const data = normalizeAddressInput(input)
-  const collectionRef = addressesRef(uid)
-  const targetRef = doc(collectionRef, addressId)
-  const batch = writeBatch(db)
-
-  batch.update(targetRef, { ...data, updatedAt: serverTimestamp() })
-
-  if (data.isDefault) {
-    await refreshDefaultFlags(batch, uid, addressId)
-  }
-
-  await batch.commit()
-  return { id: addressId }
+  const response = await apiClient.patch(`/api/customer/addresses/${encodeURIComponent(addressId)}`, data)
+  return response?.data
 }
 
 export async function deleteAddress(uid, addressId) {
-  assertFirestore()
   assertUid(uid)
   assertAddressId(addressId)
-
-  const collectionRef = addressesRef(uid)
-  const existing = await listAddresses(uid)
-  const target = existing.find((address) => address.id === addressId)
-  const batch = writeBatch(db)
-
-  batch.delete(doc(collectionRef, addressId))
-
-  // Keep at most one default: if the deleted address was the default,
-  // promote the next remaining address so the customer always has one.
-  if (target && target.isDefault) {
-    const nextDefault = existing.find((address) => address.id !== addressId)
-    if (nextDefault) {
-      batch.update(doc(collectionRef, nextDefault.id), {
-        isDefault: true,
-        updatedAt: serverTimestamp(),
-      })
-    }
-  }
-
-  await batch.commit()
-  return { id: addressId }
+  const response = await apiClient.delete(`/api/customer/addresses/${encodeURIComponent(addressId)}`)
+  return response?.data
 }
 
 export async function setDefaultAddress(uid, addressId) {
-  assertFirestore()
   assertUid(uid)
   assertAddressId(addressId)
-
-  const collectionRef = addressesRef(uid)
-  const existing = await listAddresses(uid)
-  const target = existing.find((address) => address.id === addressId)
-  if (!target) {
-    throw createFirestoreError('firestore/not-found')
-  }
-
-  const batch = writeBatch(db)
-  existing.forEach((address) => {
-    batch.update(doc(collectionRef, address.id), {
-      isDefault: address.id === addressId,
-      updatedAt: serverTimestamp(),
-    })
-  })
-  await batch.commit()
-  return { id: addressId }
+  const response = await apiClient.post(`/api/customer/addresses/${encodeURIComponent(addressId)}/default`)
+  return response?.data
 }

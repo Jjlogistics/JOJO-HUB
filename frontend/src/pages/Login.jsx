@@ -5,25 +5,16 @@ import {
   CheckCircle2,
   KeyRound,
   Mail,
-  MailWarning,
-  RotateCw,
 } from 'lucide-react'
 import SEO from '../components/seo/SEO'
 import PasswordInput from '../components/auth/PasswordInput'
-import GoogleIcon from '../components/auth/GoogleIcon'
 import { useAuth } from '../hooks/useAuth'
 import { getSafeRedirect } from '../utils/redirect'
 import { getAuthErrorMessage } from '../utils/authErrors'
 import { getPageMetadata } from '../config/site'
 
 export default function Login() {
-  const {
-    signIn,
-    signInWithGoogle,
-    sendEmailVerification,
-    refreshAuthUser,
-    isAuthenticated,
-  } = useAuth()
+  const { signIn, resendVerification, isAuthenticated } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
   const redirect = getSafeRedirect(searchParams.get('redirect'), '/account')
@@ -34,10 +25,8 @@ export default function Login() {
   const [formError, setFormError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
-  const [requiresVerification, setRequiresVerification] = useState(false)
-  const [resendState, setResendState] = useState('idle')
-  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [canResendVerification, setCanResendVerification] = useState(false)
+  const [isResendingVerification, setIsResendingVerification] = useState(false)
   const firstErrorRef = useRef(null)
 
   useEffect(() => {
@@ -87,82 +76,37 @@ export default function Login() {
     setIsSubmitting(true)
     setFormError('')
     setStatusMessage('')
-    setRequiresVerification(false)
-
+    setCanResendVerification(false)
     try {
-      const userCredential = await signIn(email.trim(), password)
-      const user = userCredential?.user
-
-      const isProviderAccount = user?.providerData?.some(
-        (provider) => provider.providerId !== 'password',
-      )
-
-      if (user && !user.emailVerified && !isProviderAccount) {
-        setRequiresVerification(true)
-        return
-      }
-
+      await signIn(email.trim(), password)
       navigate(redirect, { replace: true })
     } catch (error) {
       setFormError(getAuthErrorMessage(error))
+      setCanResendVerification(error?.code === 'EMAIL_NOT_VERIFIED')
     } finally {
       setIsSubmitting(false)
     }
   }
 
-  async function handleGoogleSignIn() {
-    setIsGoogleSubmitting(true)
+  async function handleResendVerification() {
+    setIsResendingVerification(true)
     setFormError('')
     setStatusMessage('')
-
     try {
-      await signInWithGoogle()
-      navigate(redirect, { replace: true })
+      await resendVerification(email.trim())
+      setStatusMessage('If an unverified account exists for this address, a verification link has been sent.')
+      setCanResendVerification(false)
     } catch (error) {
       setFormError(getAuthErrorMessage(error))
     } finally {
-      setIsGoogleSubmitting(false)
-    }
-  }
-
-  async function handleResendVerification() {
-    setResendState('sending')
-    setFormError('')
-
-    try {
-      await sendEmailVerification()
-      setResendState('sent')
-      setStatusMessage('Verification email sent.')
-    } catch (error) {
-      setResendState('error')
-      setFormError(getAuthErrorMessage(error))
-    }
-  }
-
-  async function handleRefreshVerification() {
-    setIsRefreshing(true)
-    setFormError('')
-
-    try {
-      const currentUser = await refreshAuthUser()
-      if (currentUser?.emailVerified) {
-        navigate(redirect, { replace: true })
-      } else {
-        setStatusMessage(
-          'Email not verified yet. Please check your inbox and click the verification link.',
-        )
-      }
-    } catch (error) {
-      setFormError(getAuthErrorMessage(error))
-    } finally {
-      setIsRefreshing(false)
+      setIsResendingVerification(false)
     }
   }
 
   const metadata = getPageMetadata('login')
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <SEO
         title={metadata.title}
         description={metadata.description}
@@ -181,55 +125,22 @@ export default function Login() {
           </p>
         </header>
 
-        {requiresVerification ? (
-          <section
-            className="auth-verification-panel"
-            aria-labelledby="login-verification-heading"
-          >
-            <h2 id="login-verification-heading">
-              <MailWarning size={18} aria-hidden="true" />
-              Verify your email address
-            </h2>
-            <p>
-              Please verify your email address before continuing. Check your
-              inbox for the verification message we sent to{' '}
-              <strong>{email.trim()}</strong>.
-            </p>
-            <div className="auth-verification-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleResendVerification}
-                disabled={resendState === 'sending' || resendState === 'sent'}
-              >
-                <RotateCw
-                  size={15}
-                  aria-hidden="true"
-                  className={resendState === 'sending' ? 'spin' : ''}
-                />
-                {resendState === 'sending'
-                  ? 'Sending…'
-                  : resendState === 'sent'
-                    ? 'Verification email sent'
-                    : 'Resend verification email'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleRefreshVerification}
-                disabled={isRefreshing}
-              >
-                {isRefreshing ? 'Checking…' : 'Check verification status'}
-              </button>
-            </div>
-          </section>
-        ) : (
-          <form className="auth-form" onSubmit={handleSubmit} noValidate>
+        <form className="auth-form" onSubmit={handleSubmit} noValidate>
             {formError && (
               <p className="auth-alert" role="alert">
                 <AlertTriangle size={16} aria-hidden="true" />
                 {formError}
               </p>
+            )}
+            {canResendVerification && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={handleResendVerification}
+                disabled={isResendingVerification}
+              >
+                {isResendingVerification ? 'Sending verification email…' : 'Resend verification email'}
+              </button>
             )}
             {statusMessage && (
               <p className="auth-status" role="status">
@@ -290,20 +201,6 @@ export default function Login() {
               </Link>
             </div>
 
-            <div className="auth-divider" aria-hidden="true">
-              <span>or continue with</span>
-            </div>
-
-            <button
-              type="button"
-              className={`btn btn-google${isGoogleSubmitting ? ' btn-loading' : ''}`}
-              onClick={handleGoogleSignIn}
-              disabled={isSubmitting || isGoogleSubmitting}
-            >
-              <GoogleIcon />
-              {isGoogleSubmitting ? 'Continuing with Google…' : 'Continue with Google'}
-            </button>
-
             <p className="auth-switch">
               Don't have an account?{' '}
               <Link
@@ -312,9 +209,8 @@ export default function Login() {
                 Create an account
               </Link>
             </p>
-          </form>
-        )}
+        </form>
       </div>
-    </main>
+    </div>
   )
 }

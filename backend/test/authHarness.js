@@ -92,9 +92,16 @@ export async function countUsers(db) {
 }
 
 // Starts the Express backend bound to the isolated test database.
-export async function startBackend({ port = 0 } = {}) {
+export async function startBackend({ port = 0, emailService } = {}) {
   const mod = await import('../src/index.js')
-  const server = await mod.start(port)
+  const verificationEmails = []
+  const testEmailService = emailService || {
+    isConfigured: () => true,
+    async sendVerificationEmail(to, token) {
+      verificationEmails.push({ to, token })
+    },
+  }
+  const server = await mod.start(port, { emailService: testEmailService })
   const address = server.address()
   const actualPort = typeof address === 'object' ? address.port : address
   // Force-close lingering connections on teardown
@@ -106,6 +113,7 @@ export async function startBackend({ port = 0 } = {}) {
     server,
     baseUrl: `http://localhost:${actualPort}`,
     port: actualPort,
+    verificationEmails,
     close: async () => {
       for (const s of sockets) s.destroy()
       await new Promise((resolve) => server.close(resolve))
@@ -121,6 +129,18 @@ export async function startBackend({ port = 0 } = {}) {
       }
     },
   }
+}
+
+export async function verifyTestEmail(backend, client, email) {
+  const message = [...backend.verificationEmails].reverse().find((item) => item.to === email)
+  assert.ok(message, `No verification email was sent to ${email}`)
+  await client.request('/api/csrf-token')
+  const response = await client.request('/api/auth/verify-email', {
+    method: 'POST',
+    body: JSON.stringify({ token: message.token }),
+  })
+  assert.equal(response.status, 200, `email verification failed: ${JSON.stringify(response.body)}`)
+  return response
 }
 
 // Cookie-aware HTTP client that preserves and merges cookies across requests.

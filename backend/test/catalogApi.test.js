@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import express from 'express'
 import { CatalogService } from '../src/services/catalogService.js'
 import { createCatalogController } from '../src/controllers/catalogController.js'
-import { requireFirebaseCatalogAdmin } from '../src/middleware/firebaseAuthMiddleware.js'
+import { requirePermission } from '../src/middleware/rbacMiddleware.js'
 import { createCatalogRoutes } from '../src/routes/catalogRoutes.js'
 import { createAdminCatalogRoutes } from '../src/routes/adminCatalogRoutes.js'
 import { ProductRepository } from '../src/repositories/productRepository.js'
@@ -270,7 +270,6 @@ test('catalog service adds published-only repository reads and pagination', asyn
       return [{
         status: 'published',
         id: 'catalog-product',
-        firebaseProductId: null,
         name: 'Catalogue product',
         slug: 'catalogue-product',
         description: 'A customer-facing description.',
@@ -532,11 +531,10 @@ test('product repository enforces published status for public reads', async () =
   assert.equal(receivedFilter.categorySlug, 'flowers')
 })
 
-test('catalog service resolves public products by slug and Firebase migration ID', async () => {
+test('catalog service resolves public products by slug and id', async () => {
   const filters = []
   const record = {
     id: 'mongo-product',
-    firebaseProductId: 'firebase-product',
     slug: 'public-product',
     name: 'Public product',
     description: 'Public description',
@@ -552,18 +550,18 @@ test('catalog service resolves public products by slug and Firebase migration ID
   const service = new CatalogService({
     async findPublishedOne(filter) {
       filters.push(filter)
-      return filter.firebaseProductId === 'firebase-product' || filter.slug === 'public-product'
+      return filter.id === 'mongo-product' || filter.slug === 'public-product'
         ? record
         : null
     },
   }, { findAll: async () => [] })
 
   const bySlug = await service.getProduct('public-product')
-  const byFirebaseId = await service.getProduct('firebase-product')
+  const byId = await service.getProduct('mongo-product')
   assert.equal(bySlug.catalogAvailability.status, 'out-of-stock')
-  assert.equal(byFirebaseId.id, 'mongo-product')
+  assert.equal(byId.id, 'mongo-product')
   assert.equal(filters[0].slug, 'public-product')
-  assert.equal(filters.at(-1).firebaseProductId, 'firebase-product')
+  assert.equal(filters.at(-1).id, 'mongo-product')
 })
 
 test('category service preserves valid empty categories and omits malformed category references', async () => {
@@ -583,18 +581,18 @@ test('category service preserves valid empty categories and omits malformed cate
   }])
 })
 
-test('Firebase catalog admin claim is the only accepted admin check', () => {
+test('catalog admin permission is required for admin access', () => {
   const res = mockResponse()
   let next = false
-  requireFirebaseCatalogAdmin({ firebaseIdentity: { catalogAdmin: false } }, res, () => { next = true })
+  requirePermission('products:read')({ admin: { role: 'CUSTOMER_SUPPORT' } }, res, () => { next = true })
   assert.equal(next, false)
   assert.equal(res.statusCode, 403)
-  assert.equal(res.body.error.code, 'CATALOG_ADMIN_REQUIRED')
+  assert.equal(res.body.error.code, 'INSUFFICIENT_PERMISSIONS')
 })
 
-test('Firebase catalog admin claim accepts explicit true only', () => {
+test('catalog admin permission accepts a role that grants it', () => {
   let next = false
-  requireFirebaseCatalogAdmin({ firebaseIdentity: { catalogAdmin: true } }, mockResponse(), () => { next = true })
+  requirePermission('products:read')({ admin: { role: 'PRODUCT_MANAGER' } }, mockResponse(), () => { next = true })
   assert.equal(next, true)
 })
 
@@ -604,7 +602,7 @@ test('customer catalogue routes allow anonymous GET and require auth for writes'
   app.use('/api/catalog', createCatalogRoutes(null, {
     authenticate(req, res, next) {
       authCallCount++
-      if (req.headers.authorization !== 'Bearer verified-firebase-token') {
+      if (req.headers.authorization !== 'Bearer verified-jwt-token') {
         return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required.' } })
       }
       return next()
@@ -633,7 +631,7 @@ test('customer catalogue routes allow anonymous GET for published products and c
   app.use('/api/catalog', createCatalogRoutes(null, {
     authenticate(req, res, next) {
       authCallCount++
-      if (req.headers.authorization !== 'Bearer verified-firebase-token') {
+      if (req.headers.authorization !== 'Bearer verified-jwt-token') {
         return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required.' } })
       }
       return next()
@@ -676,7 +674,7 @@ test('anonymous catalogue requests reject draft and archived products', async ()
   const app = express()
   app.use('/api/catalog', createCatalogRoutes(null, {
     authenticate(req, res, next) {
-      if (req.headers.authorization !== 'Bearer verified-firebase-token') {
+      if (req.headers.authorization !== 'Bearer verified-jwt-token') {
         return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required.' } })
       }
       return next()
@@ -703,7 +701,7 @@ test('admin catalogue operations remain protected and reject anonymous access', 
   app.use('/api/admin/catalog', createAdminCatalogRoutes(null, {
     authenticate(req, res, next) {
       if (!req.headers.authorization) return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED' } })
-      req.firebaseIdentity = { uid: 'user-1', catalogAdmin: req.headers.authorization === 'Bearer admin' }
+      req.admin = { id: 'user-1', role: req.headers.authorization === 'Bearer admin' ? 'PRODUCT_MANAGER' : 'CUSTOMER_SUPPORT' }
       return next()
     },
     productRepository: {
@@ -726,7 +724,7 @@ test('admin catalogue routes reject customers and accept only server-established
   app.use('/api/admin/catalog', createAdminCatalogRoutes(null, {
     authenticate(req, res, next) {
       if (!req.headers.authorization) return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED' } })
-      req.firebaseIdentity = { uid: 'user-1', catalogAdmin: req.headers.authorization === 'Bearer admin' }
+      req.admin = { id: 'user-1', role: req.headers.authorization === 'Bearer admin' ? 'PRODUCT_MANAGER' : 'CUSTOMER_SUPPORT' }
       return next()
     },
     productRepository: {
@@ -738,43 +736,6 @@ test('admin catalogue routes reject customers and accept only server-established
     const denied = await fetch(`${baseUrl}/api/admin/catalog/products`, {
       headers: { authorization: 'Bearer customer' },
     })
-
-    test('admin draft controller limits writes to validated basic draft fields', async () => {
-      const created = []
-      const updated = []
-      const repository = {
-        async create(document) { created.push(document); return document },
-        async findAdminByIdentifier() { return { _id: 'mongo-object-id', id: 'flower-1', status: 'draft' } },
-        async updateById(id, changes) { updated.push({ id, changes }); return changes },
-      }
-      const controller = createAdminCatalogController(repository)
-      const identity = { uid: 'catalog-admin-1', catalogAdmin: true }
-      const unsafeResponse = mockResponse()
-      await controller.createDraft({
-        body: { id: 'flower-1', name: 'Flowers', slug: 'flowers', supplier: { supplierName: 'Private' } },
-        firebaseIdentity: identity,
-      }, unsafeResponse)
-      assert.equal(unsafeResponse.statusCode, 400)
-      assert.equal(created.length, 0)
-
-      const createResponse = mockResponse()
-      await controller.createDraft({
-        body: { id: 'flower-1', name: 'Flowers', slug: 'flowers' },
-        firebaseIdentity: identity,
-      }, createResponse)
-      assert.equal(createResponse.statusCode, 201)
-      assert.equal(created[0].status, 'draft')
-      assert.equal(created[0].createdBy, identity.uid)
-
-      const updateResponse = mockResponse()
-      await controller.updateDraft({
-        params: { id: 'flower-1' },
-        body: { name: 'Updated Flowers', status: 'published' },
-        firebaseIdentity: identity,
-      }, updateResponse)
-      assert.equal(updateResponse.statusCode, 400)
-      assert.equal(updated.length, 0)
-    })
     assert.equal(denied.status, 403)
     const allowed = await fetch(`${baseUrl}/api/admin/catalog/products`, {
       headers: { authorization: 'Bearer admin' },
@@ -782,4 +743,41 @@ test('admin catalogue routes reject customers and accept only server-established
     assert.equal(allowed.status, 200)
     assert.deepEqual((await allowed.json()).data, [])
   })
+})
+
+test('admin draft controller limits writes to validated basic draft fields', async () => {
+  const created = []
+  const updated = []
+  const repository = {
+    async create(document) { created.push(document); return document },
+    async findAdminByIdentifier() { return { _id: 'mongo-object-id', id: 'flower-1', status: 'draft' } },
+    async updateById(id, changes) { updated.push({ id, changes }); return changes },
+  }
+  const controller = createAdminCatalogController(repository)
+  const identity = { id: 'catalog-admin-1', role: 'PRODUCT_MANAGER' }
+  const unsafeResponse = mockResponse()
+  await controller.createDraft({
+    body: { id: 'flower-1', name: 'Flowers', slug: 'flowers', supplier: { supplierName: 'Private' } },
+    user: identity,
+  }, unsafeResponse)
+  assert.equal(unsafeResponse.statusCode, 400)
+  assert.equal(created.length, 0)
+
+  const createResponse = mockResponse()
+  await controller.createDraft({
+    body: { id: 'flower-1', name: 'Flowers', slug: 'flowers' },
+    user: identity,
+  }, createResponse)
+  assert.equal(createResponse.statusCode, 201)
+  assert.equal(created[0].status, 'draft')
+  assert.equal(created[0].createdBy, identity.id)
+
+  const updateResponse = mockResponse()
+  await controller.updateDraft({
+    params: { id: 'flower-1' },
+    body: { name: 'Updated Flowers', status: 'published' },
+    user: identity,
+  }, updateResponse)
+  assert.equal(updateResponse.statusCode, 400)
+  assert.equal(updated.length, 0)
 })

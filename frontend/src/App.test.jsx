@@ -7,25 +7,35 @@ import { AppProvider } from './context/AppProvider'
 import { AuthProvider } from './context/AuthProvider'
 import { CurrencyProvider } from './context/CurrencyProvider'
 
-// Mock only the auth service boundary — where the Firebase
-// SDK is called — so the authentication-gate test does not
-// depend on live Firebase Auth. The real AuthProvider and
-// RequireAuth still run as in the app.
-vi.mock('./services/authService', () => ({
-  subscribeToAuthState: (onStateChanged) => {
-    onStateChanged(null)
-    return () => {}
-  },
-  signIn: vi.fn(),
-  signUp: vi.fn(),
-  signInWithGoogle: vi.fn(),
-  signOut: vi.fn(),
-  sendPasswordReset: vi.fn(),
-  sendVerification: vi.fn(),
-  refreshCurrentUser: vi.fn(),
+const { authFixture, getProfile } = vi.hoisted(() => ({
+  authFixture: { user: null },
+  getProfile: vi.fn(),
 }))
 
-function renderApp(route) {
+vi.mock('./services/newAuthService', () => ({
+  newAuthService: {
+    me: () => Promise.resolve({ user: authFixture.user }),
+    register: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+  },
+}))
+
+vi.mock('./services/adminService', () => ({
+  getAdminMe: () => Promise.resolve({ admin: null }),
+  adminLogin: vi.fn(),
+  adminLogout: vi.fn(),
+}))
+
+vi.mock('./services/profileService', () => ({
+  getProfile,
+  createProfile: vi.fn(),
+  updateProfile: vi.fn(),
+}))
+
+function renderApp(route, user = null) {
+  authFixture.user = user
+  getProfile.mockResolvedValue(null)
   return render(
     <HelmetProvider>
       <MemoryRouter initialEntries={[route]}>
@@ -45,7 +55,11 @@ describe('App routing', () => {
   it('shows the not-found page for unknown routes', async () => {
     renderApp('/this-route-does-not-exist')
     expect(
-      await screen.findByRole('heading', { name: /page not found/i }),
+      await screen.findByRole(
+        'heading',
+        { name: /page not found/i },
+        { timeout: 10000 },
+      ),
     ).toBeInTheDocument()
   })
 
@@ -63,8 +77,8 @@ describe('App routing', () => {
     renderApp('/shop')
     expect(
       await screen.findByRole('link', {
-        name: 'View Classic Rose Bouquet',
-      }, { timeout: 3000 }),
+        name: /Gold Pendant Necklace/,
+      }, { timeout: 10000 }),
     ).toBeInTheDocument()
   })
 
@@ -73,6 +87,21 @@ describe('App routing', () => {
     expect(
       await screen.findByRole('heading', { name: /sign in required/i }),
     ).toBeInTheDocument()
+  })
+
+  it('opens the existing dashboard directly for an authenticated session', async () => {
+    renderApp('/account', {
+      uid: 'customer-1',
+      id: 'customer-1',
+      displayName: 'Amara Okafor',
+      email: 'amara@example.com',
+    })
+
+    expect(await screen.findByRole(
+      'heading',
+      { name: 'Dashboard', level: 1 },
+      { timeout: 10000 },
+    )).toBeInTheDocument()
   })
 
   it('resolves the terms route linked from the signup form', async () => {

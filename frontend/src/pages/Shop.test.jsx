@@ -26,13 +26,13 @@ function renderShop(url) {
 
 describe('Shop subcategory filtering', () => {
   it('shows only products in the selected subcategory', () => {
-    renderShop('/shop?category=flower&subcategory=fresh-bouquets')
+    renderShop('/shop?category=teddy-bear&subcategory=giant-bears')
 
     expect(
-      screen.getByRole('link', { name: 'View Classic Rose Bouquet' }),
+      screen.getByRole('link', { name: /Giant Teddy Bear/ }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: 'View Preserved Flower Box' }),
+      screen.queryByRole('link', { name: /Classic Teddy Bear/ }),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Showing 1 of 1 products')).toBeInTheDocument()
   })
@@ -41,10 +41,10 @@ describe('Shop subcategory filtering', () => {
     renderShop('/shop?category=teddy-bear&subcategory=giant-bears')
 
     expect(
-      screen.getByRole('link', { name: 'View Giant Teddy Bear' }),
+      screen.getByRole('link', { name: /Giant Teddy Bear/ }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: 'View Personalized Teddy Bear' }),
+      screen.queryByRole('link', { name: /Classic Teddy Bear/ }),
     ).not.toBeInTheDocument()
   })
 
@@ -52,40 +52,40 @@ describe('Shop subcategory filtering', () => {
     renderShop('/shop?category=teddy-bear')
 
     expect(
-      screen.getByRole('link', { name: 'View Giant Teddy Bear' }),
+      screen.getByRole('link', { name: /Giant Teddy Bear/ }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'View Personalized Teddy Bear' }),
+      screen.getByRole('link', { name: /Classic Teddy Bear/ }),
     ).toBeInTheDocument()
   })
 
   it('ignores a subcategory that belongs to a different parent category', () => {
-    renderShop('/shop?category=flower&subcategory=sneakers')
+    renderShop('/shop?category=accessories&subcategory=tote-bags')
 
     expect(
-      screen.getByRole('link', { name: 'View Classic Rose Bouquet' }),
+      screen.getByRole('link', { name: /Gold Pendant Necklace/ }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'View Preserved Flower Box' }),
+      screen.getByRole('link', { name: /Pearl Drop Earrings/ }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: 'View Classic White Sneakers' }),
+      screen.queryByRole('link', { name: /Canvas Tote Bag/ }),
     ).not.toBeInTheDocument()
   })
 
   it('ignores an invalid subcategory value in the URL', () => {
-    renderShop('/shop?category=flower&subcategory=not-a-real-subcategory')
+    renderShop('/shop?category=accessories&subcategory=not-a-real-subcategory')
 
     expect(
-      screen.getByRole('link', { name: 'View Classic Rose Bouquet' }),
+      screen.getByRole('link', { name: /Gold Pendant Necklace/ }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: 'View Preserved Flower Box' }),
+      screen.getByRole('link', { name: /Pearl Drop Earrings/ }),
     ).toBeInTheDocument()
   })
 
   it('shows the empty state for a defined subcategory with no products', () => {
-    renderShop('/shop?category=flower&subcategory=single-stems')
+    renderShop('/shop?category=accessories&subcategory=hair-accessories')
 
     expect(
       screen.getByRole('heading', { name: 'No products found' }),
@@ -93,19 +93,19 @@ describe('Shop subcategory filtering', () => {
   })
 
   it('offers only subcategories that contain products for the selected category', () => {
-    renderShop('/shop?category=flower')
+    renderShop('/shop?category=teddy-bear')
 
     expect(
-      screen.getByRole('radio', { name: 'Fresh Bouquets' }),
+      screen.getByRole('radio', { name: 'Classic Bears' }),
     ).toBeInTheDocument()
     expect(
-      screen.getByRole('radio', { name: 'Preserved Flowers' }),
+      screen.getByRole('radio', { name: 'Giant Bears' }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('radio', { name: 'Single Stems' }),
+      screen.queryByRole('radio', { name: 'Mini Bears' }),
     ).not.toBeInTheDocument()
     expect(
-      screen.queryByRole('radio', { name: 'Flower Boxes' }),
+      screen.queryByRole('radio', { name: 'Themed Bears' }),
     ).not.toBeInTheDocument()
   })
 
@@ -122,15 +122,15 @@ describe('Shop subcategory filtering', () => {
 
   it('filters the grid when a subcategory is selected from the filters', async () => {
     const user = userEvent.setup()
-    renderShop('/shop?category=flower')
+    renderShop('/shop?category=teddy-bear')
 
-    await user.click(screen.getByRole('radio', { name: 'Preserved Flowers' }))
+    await user.click(screen.getByRole('radio', { name: 'Giant Bears' }))
 
     expect(
-      screen.getByRole('link', { name: 'View Preserved Flower Box' }),
+      screen.getByRole('link', { name: /Giant Teddy Bear/ }),
     ).toBeInTheDocument()
     expect(
-      screen.queryByRole('link', { name: 'View Classic Rose Bouquet' }),
+      screen.queryByRole('link', { name: /Classic Teddy Bear/ }),
     ).not.toBeInTheDocument()
     expect(screen.getByText('Showing 1 of 1 products')).toBeInTheDocument()
   })

@@ -56,13 +56,13 @@ describe('Wishlist page', () => {
     renderWishlist()
 
     saved.forEach((product) => {
-      const link = screen.getByRole('link', { name: `View ${product.name}` })
+      const link = screen.getByRole('link', { name: new RegExp(product.name) })
       expect(link).toHaveAttribute('href', `/product/${product.slug}`)
     })
 
     const unsaved = products.find((product) => !saved.includes(product))
     expect(
-      screen.queryByRole('link', { name: `View ${unsaved.name}` }),
+      screen.queryByRole('link', { name: new RegExp(unsaved.name) }),
     ).not.toBeInTheDocument()
     expect(screen.getByText('2 saved items')).toBeInTheDocument()
   })
@@ -80,7 +80,7 @@ describe('Wishlist page', () => {
     )
 
     expect(
-      screen.queryByRole('link', { name: `View ${saved.name}` }),
+      screen.queryByRole('link', { name: new RegExp(saved.name) }),
     ).not.toBeInTheDocument()
     expect(
       screen.getByRole('heading', { name: 'Your Wishlist Is Empty' }),

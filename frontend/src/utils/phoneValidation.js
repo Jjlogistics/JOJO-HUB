@@ -13,17 +13,18 @@ export function parsePhoneForCountry(phone, countryCode) {
   return parsePhoneNumberFromString(raw, record.code) || null
 }
 
-export function validatePhoneForCountry(phone, countryCode) {
+export function validatePhoneForCountry(phone, countryCode, t) {
+  const translate = t || ((message) => message)
   if (!getCountryByCode(countryCode)) {
-    return 'Please select your country.'
+    return translate('Please select your country.')
   }
   const raw = typeof phone === 'string' ? phone.trim() : ''
   if (!raw) {
-    return 'Phone number is required.'
+    return translate('Phone number is required.')
   }
   const parsed = parsePhoneForCountry(raw, countryCode)
   if (!parsed || !parsed.isValid()) {
-    return 'Enter a valid phone number for the selected country.'
+    return translate('Enter a valid phone number for the selected country.')
   }
   return ''
 }

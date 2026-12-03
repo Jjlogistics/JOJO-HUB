@@ -11,10 +11,13 @@ import AddressCard from '../components/account/AddressCard'
 import AddressFormDialog from '../components/account/AddressFormDialog'
 import DeleteAddressDialog from '../components/account/DeleteAddressDialog'
 import { useSavedAddresses } from '../hooks/useSavedAddresses'
-import { getFirestoreErrorMessage } from '../utils/firestoreErrors'
+import { getApiErrorMessage } from '../utils/apiErrors'
 import { getPageMetadata } from '../config/site'
+import { MAX_SAVED_ADDRESSES } from '../services/addressService'
+import { useTranslation } from 'react-i18next'
 
 export default function Addresses() {
+  const { t } = useTranslation()
   const {
     addresses,
     status,
@@ -46,20 +49,20 @@ export default function Addresses() {
         await updateAddress(formDialog.address.id, documentValues)
         setNotice(
           documentValues.isDefault
-            ? 'Address updated and set as your default.'
-            : 'Address updated.',
+            ? t('account.addressUpdatedDefault')
+            : t('account.addressUpdated'),
         )
       } else {
         await addAddress(documentValues)
         setNotice(
           documentValues.isDefault
-            ? 'Address saved and set as your default.'
-            : 'Address saved to your account.',
+            ? t('account.addressSavedDefault')
+            : t('account.addressSaved'),
         )
       }
       setFormDialog(null)
     } catch (saveError) {
-      setActionError(getFirestoreErrorMessage(saveError))
+      setActionError(getApiErrorMessage(saveError, t))
     }
   }
 
@@ -68,10 +71,10 @@ export default function Addresses() {
     clearFeedback()
     try {
       await removeAddress(deleteTarget.id)
-      setNotice('Address deleted.')
+      setNotice(t('account.addressDeleted'))
       setDeleteTarget(null)
     } catch (deleteError) {
-      setActionError(getFirestoreErrorMessage(deleteError))
+      setActionError(getApiErrorMessage(deleteError, t))
     }
   }
 
@@ -79,9 +82,9 @@ export default function Addresses() {
     clearFeedback()
     try {
       await setDefaultAddress(address.id)
-      setNotice(`"${address.label}" is now your default address.`)
+      setNotice(t('account.addressSetDefault', { label: address.label }))
     } catch (defaultError) {
-      setActionError(getFirestoreErrorMessage(defaultError))
+      setActionError(getApiErrorMessage(defaultError, t))
     }
   }
 
@@ -90,7 +93,7 @@ export default function Addresses() {
     try {
       await refresh()
     } catch (loadError) {
-      setActionError(getFirestoreErrorMessage(loadError))
+      setActionError(getApiErrorMessage(loadError, t))
     }
   }
 
@@ -105,12 +108,12 @@ export default function Addresses() {
 
       <header className="account-page-header account-page-header--split">
         <div>
-          <h1 className="account-page-title">Saved Addresses</h1>
+          <h1 className="account-page-title">{t('account.savedAddressesHeading')}</h1>
           <p className="account-page-description">
-            Delivery addresses saved to your JOJO HUB account.
+            {t('account.addressesDescription')}
           </p>
         </div>
-        {status === 'ready' && (
+        {status === 'ready' && addresses.length < MAX_SAVED_ADDRESSES && (
           <button
             type="button"
             className="btn btn-primary"
@@ -120,8 +123,13 @@ export default function Addresses() {
             }}
           >
             <Plus size={16} aria-hidden="true" />
-            Add Address
+            {t('account.addAddress')}
           </button>
+        )}
+        {status === 'ready' && addresses.length >= MAX_SAVED_ADDRESSES && (
+          <p className="form-helper" role="status">
+            {t('account.addressLimitReached', { count: MAX_SAVED_ADDRESSES })}
+          </p>
         )}
       </header>
 
@@ -141,7 +149,7 @@ export default function Addresses() {
       {status === 'loading' && (
         <div className="account-status-panel" role="status">
           <span className="auth-spinner" aria-hidden="true" />
-          <span>Loading saved addresses…</span>
+          <span>{t('account.loadingAddresses')}</span>
         </div>
       )}
 
@@ -149,13 +157,13 @@ export default function Addresses() {
         <section className="account-status-panel" aria-labelledby="addresses-error-heading">
           <h2 id="addresses-error-heading" className="account-status-title">
             <AlertTriangle size={18} aria-hidden="true" />
-            Addresses unavailable
+            {t('account.addressesUnavailable')}
           </h2>
-          <p>{error || 'We could not load your saved addresses.'}</p>
+          <p>{error || t('account.couldNotLoadAddresses')}</p>
           <div className="account-status-actions">
             <button type="button" className="btn btn-secondary" onClick={handleRetry}>
               <RotateCw size={15} aria-hidden="true" />
-              Try Again
+              {t('common.tryAgain')}
             </button>
           </div>
         </section>
@@ -170,10 +178,10 @@ export default function Addresses() {
             <MapPinned size={28} />
           </div>
           <h2 id="addresses-empty-heading" className="account-status-title">
-            No saved addresses yet
+            {t('account.noSavedAddresses')}
           </h2>
           <p className="account-status-description">
-            Save a delivery address to check out faster next time.
+            {t('account.saveAddressFaster')}
           </p>
           <button
             type="button"
@@ -184,7 +192,7 @@ export default function Addresses() {
             }}
           >
             <Plus size={16} aria-hidden="true" />
-            Add Your First Address
+            {t('account.addFirstAddress')}
           </button>
         </section>
       )}

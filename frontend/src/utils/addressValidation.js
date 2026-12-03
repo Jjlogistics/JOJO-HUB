@@ -1,4 +1,6 @@
 import { validatePhoneForCountry } from './phoneValidation'
+import { validatePostalCode, isPostalCodeRequired } from './postalCodeValidation'
+import { getCountryByCode } from '../data/countries'
 
 export const EMPTY_ADDRESS_VALUES = {
   label: 'Home',
@@ -13,35 +15,50 @@ export const EMPTY_ADDRESS_VALUES = {
   postalCode: '',
 }
 
-export function validateAddressFields(values, { stateLabel, postalLabel }) {
+export function validateAddressFields(values, { stateLabel, postalLabel, t }) {
+  const translate = t || ((message) => message)
   const errors = {}
 
   if (!values.country) {
-    errors.country = 'Please select your country.'
+    errors.country = translate('Please select your country.')
   }
   if (!String(values.firstName).trim()) {
-    errors.firstName = 'First name is required.'
+    errors.firstName = translate('First name is required.')
   }
   if (!String(values.lastName).trim()) {
-    errors.lastName = 'Last name is required.'
+    errors.lastName = translate('Last name is required.')
   }
 
-  const phoneError = validatePhoneForCountry(values.phone, values.country)
+  const phoneError = validatePhoneForCountry(values.phone, values.country, translate)
   if (phoneError) {
     errors.phone = phoneError
   }
 
   if (!String(values.streetAddress).trim()) {
-    errors.streetAddress = 'Street address is required.'
+    errors.streetAddress = translate('Street address is required.')
   }
   if (!String(values.city).trim()) {
-    errors.city = 'City is required.'
+    errors.city = translate('City is required.')
   }
   if (!String(values.stateRegion).trim()) {
-    errors.stateRegion = `${stateLabel} is required.`
+    errors.stateRegion = translate('{{field}} is required.').replace('{{field}}', stateLabel)
   }
-  if (!String(values.postalCode).trim()) {
-    errors.postalCode = `${postalLabel} is required.`
+
+  const postalCodeValue = String(values.postalCode).trim()
+  if (isPostalCodeRequired(values.country)) {
+    if (!postalCodeValue) {
+      errors.postalCode = translate('{{field}} is required.').replace('{{field}}', postalLabel)
+    } else {
+      const postalError = validatePostalCode(postalCodeValue, values.country)
+      if (postalError) {
+        errors.postalCode = postalError
+      }
+    }
+  } else if (postalCodeValue) {
+    const postalError = validatePostalCode(postalCodeValue, values.country)
+    if (postalError) {
+      errors.postalCode = postalError
+    }
   }
 
   return errors
@@ -59,6 +76,15 @@ export function mapAddressFormToDocument(values) {
     city: values.city,
     stateRegion: values.stateRegion,
     postalCode: values.postalCode,
+  }
+}
+
+export function mapAddressFormToOrder(values, isDefault = false) {
+  const country = getCountryByCode(values.country)
+  return {
+    ...mapAddressFormToDocument(values),
+    countryCode: country?.callingCode || '',
+    isDefault: Boolean(isDefault),
   }
 }
 

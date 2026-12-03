@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Mail } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export default function JoinUs() {
+  const { t } = useTranslation()
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState('')
 
   const handleSubmit = (e) => {
     e.preventDefault()
     if (email.trim()) {
-      setStatus('Newsletter signup is not connected yet. Your email was not saved.')
+      setStatus(t('home.joinUsNotConnected'))
     }
   }
 
@@ -16,18 +18,18 @@ export default function JoinUs() {
     <section className="join-us" aria-labelledby="join-us-heading">
       <div className="container join-us-container">
         <header className="join-us-header">
-          <span className="join-us-eyebrow">STAY CONNECTED</span>
+          <span className="join-us-eyebrow">{t('home.joinUsEyebrow')}</span>
           <h2 id="join-us-heading" className="join-us-heading">
-            Join the JOJO HUB Community
+            {t('home.joinUsTitle')}
           </h2>
           <p className="join-us-supporting">
-            Stay up to date with new products, special finds and marketplace updates.
+            {t('home.joinUsText')}
           </p>
         </header>
         <form className="join-us-form" onSubmit={handleSubmit} noValidate>
           <div className="join-us-form-field">
             <label htmlFor="newsletter-email" className="join-us-label">
-              Email address
+              {t('home.joinUsEmailLabel')}
             </label>
             <div className="join-us-input-wrapper">
               <span className="join-us-input-icon" aria-hidden="true">
@@ -38,7 +40,7 @@ export default function JoinUs() {
                 id="newsletter-email"
                 name="email"
                 className="join-us-input"
-                placeholder="Enter your email address"
+                placeholder={t('home.joinUsEmailPlaceholder')}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -48,10 +50,10 @@ export default function JoinUs() {
             </div>
           </div>
           <button type="submit" className="join-us-submit">
-            Subscribe
+            {t('home.joinUsSubscribe')}
           </button>
           <p id="join-us-privacy" className="join-us-privacy">
-            By subscribing, you agree to receive JOJO HUB updates. You can unsubscribe at any time.
+            {t('home.joinUsPrivacy')}
           </p>
           {status && (
             <p className="join-us-status" aria-live="polite" role="status">

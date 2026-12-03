@@ -5,7 +5,7 @@ import { MongoClient } from 'mongodb'
 import { healthCheck } from '../src/controllers/healthController.js'
 import healthRoutes from '../src/routes/healthRoutes.js'
 import { closeDatabase, getDatabase, isDatabaseConnected } from '../src/config/db.js'
-import { startSandboxApi } from '../scripts/start-catalog-emulator-api.js'
+import { startSandboxApi } from '../scripts/start-sandbox-catalog-api.js'
 
 const mongoEnvKeys = [
   'MONGODB_URI',
@@ -17,10 +17,6 @@ const mongoEnvKeys = [
 const launcherEnvKeys = [
   ...mongoEnvKeys,
   'NODE_ENV',
-  'FIREBASE_PROJECT_ID',
-  'FIREBASE_EMULATOR_ENABLED',
-  'FIREBASE_AUTH_EMULATOR_HOST',
-  'FIREBASE_USE_APPLICATION_DEFAULT_CREDENTIALS',
   'CORS_ORIGIN',
   'JWT_SECRET',
   'JWT_REFRESH_SECRET',
@@ -31,7 +27,7 @@ function configureSandboxEnv() {
   Object.assign(process.env, {
     MONGODB_URI: 'mongodb://regular_user:regular-password@regular.example.invalid/jojohub_dev',
     MONGODB_DATABASE: 'jojohub_dev',
-    MONGODB_URI_TEST: process.env.MONGODB_URI_TEST ?? 'mongodb://jojohub_test_user:test@fake.example.invalid/jojohub_test',
+    MONGODB_URI_TEST: process.env.MONGODB_URI_TEST ?? 'mongodb://ci_test:test@fake.example.invalid/jojohub_test',
     MONGODB_DATABASE_TEST: 'jojohub_test',
     MONGODB_TEST_EXPECTED_HOST: process.env.MONGODB_TEST_EXPECTED_HOST ?? 'fake.example.invalid',
     NODE_ENV: 'test',
@@ -45,9 +41,10 @@ function configureSandboxEnv() {
 }
 
 function fakeAuthStatus() {
+  const username = decodeURIComponent(new URL(process.env.MONGODB_URI_TEST).username)
   return {
     authInfo: {
-      authenticatedUsers: [{ user: 'jojohub_test_user', db: 'admin' }],
+      authenticatedUsers: [{ user: username, db: 'admin' }],
       authenticatedUserRoles: [{ role: 'readWrite', db: 'jojohub_test' }],
       authenticatedUserPrivileges: [{
         resource: { db: 'jojohub_test', collection: '' },
@@ -90,6 +87,9 @@ test('sandbox startup shares the validated test database with health and catalog
 
   const database = {
     databaseName: 'jojohub_test',
+    collection() {
+      return { async findOne() { return null } }
+    },
     async command(command) {
       if (command.connectionStatus) return fakeAuthStatus()
       return { ok: 1 }
@@ -131,10 +131,6 @@ test('sandbox startup shares the validated test database with health and catalog
     },
     loadBackend: async () => ({ app }),
     loadCatalogRoutes: makeRouteLoader(routedDatabases),
-    verifyAuthEmulator: async (projectId, host) => {
-      assert.equal(projectId, 'demo-jojo-hub-catalog-rules')
-      assert.equal(host, '127.0.0.1:9099')
-    },
     port: 0,
     waitForShutdown,
   })
@@ -169,7 +165,6 @@ test('sandbox rejects the regular MongoDB URI before connecting or listening', a
     loadBackend: async () => ({
       app: { use() {}, listen() { listenAttempts += 1 } },
     }),
-    verifyAuthEmulator: async () => {},
   }), /must be jojohub_test|must not reuse/)
 
   assert.equal(connectionAttempts, 0)
@@ -193,7 +188,6 @@ test('sandbox initialization failure prevents listening and closes the shared cl
     loadBackend: async () => ({
       app: { use() {}, listen() { listenAttempts += 1 } },
     }),
-    verifyAuthEmulator: async () => {},
   }), /mocked connection failure/)
 
   assert.equal(listenAttempts, 0)
@@ -214,7 +208,7 @@ test('sandbox privilege-check failure closes the connected shared client and rem
       if (command.connectionStatus) {
         return {
           authInfo: {
-            authenticatedUsers: [{ user: 'jojohub_test_user', db: 'admin' }],
+            authenticatedUsers: [{ user: decodeURIComponent(new URL(process.env.MONGODB_URI_TEST).username), db: 'admin' }],
             authenticatedUserRoles: [{ role: 'readWrite', db: 'admin' }],
             authenticatedUserPrivileges: [{
               resource: { db: 'jojohub_test', collection: '' },
@@ -240,7 +234,6 @@ test('sandbox privilege-check failure closes the connected shared client and rem
     loadBackend: async () => ({
       app: { use() {}, listen() { listenAttempts += 1 } },
     }),
-    verifyAuthEmulator: async () => {},
   }), /privileges are not restricted/)
 
   assert.equal(listenAttempts, 0)

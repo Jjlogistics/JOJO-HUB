@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import CurrencyNotice from './CurrencyNotice'
 import { AuthProvider } from '../../context/AuthProvider'
 import { CurrencyProvider } from '../../context/CurrencyProvider'
+import { EMPTY_RATE_TABLE } from '../../utils/currency'
 
 const CURRENCY_STORAGE_KEY = 'jojohub.currency'
 
@@ -44,13 +45,16 @@ describe('CurrencyNotice', () => {
     expect(container).toBeEmptyDOMElement()
   })
 
-  it('explains that prices are shown in the source currency when rates are unavailable', () => {
-    renderNotice({ sourceCurrency: 'USD' })
-    expect(
-      screen.getByText(
-        /Prices are shown in USD because verified exchange rates to NGN are not yet available/,
-      ),
-    ).toBeInTheDocument()
+  it('explains that prices are shown in the source currency when rates are unavailable', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
+    renderNotice({ sourceCurrency: 'USD', loadRates: async () => ({ ...EMPTY_RATE_TABLE }) })
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Prices are shown in USD because verified exchange rates to NGN are not yet available/,
+        ),
+      ).toBeInTheDocument(),
+    )
   })
 
   it('renders nothing when fresh verified rates exist', async () => {
@@ -64,6 +68,7 @@ describe('CurrencyNotice', () => {
   })
 
   it('flags stale rates while still allowing conversion', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
     renderNotice({
       sourceCurrency: 'USD',
       loadRates: async () => staleRates,
@@ -77,7 +82,7 @@ describe('CurrencyNotice', () => {
     )
   })
 
-  it('explains unavailable conversion into the selected display currency', () => {
+  it('explains unavailable conversion into the selected display currency', async () => {
     // Display EUR, but only a USD rate exists, so the
     // NGN source amount cannot be shown in EUR.
     renderNotice({
@@ -89,10 +94,12 @@ describe('CurrencyNotice', () => {
         source: 'test-source',
       }),
     })
-    expect(
-      screen.getByText(
-        /Prices are shown in NGN because verified exchange rates to EUR are not yet available/,
-      ),
-    ).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.getByText(
+          /Prices are shown in NGN because verified exchange rates to EUR are not yet available/,
+        ),
+      ).toBeInTheDocument(),
+    )
   })
 })

@@ -1,58 +1,36 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { getAuthErrorMessage } from './authErrors'
 
-const CREDENTIAL_MESSAGE =
-  'Incorrect email or password. Please check your details and try again.'
-
-// Builds an error with the same shape the Firebase SDK rejects
-// with: an Error instance carrying a `code` property.
-function firebaseError(code, message) {
-  return Object.assign(new Error(message), { code })
-}
-
 describe('getAuthErrorMessage', () => {
-  it('maps the invalid-credential code the Firebase SDK throws', () => {
-    // Email Enumeration Protection: the SDK remaps the server's
-    // INVALID_LOGIN_CREDENTIALS error to auth/invalid-credential.
-    expect(getAuthErrorMessage({ code: 'auth/invalid-credential' })).toBe(
-      CREDENTIAL_MESSAGE,
-    )
+  it('maps backend credential failures to a non-enumerating message', () => {
+    expect(getAuthErrorMessage({ code: 'INVALID_CREDENTIALS' }))
+      .toBe('Incorrect email or password. Please check your details and try again.')
   })
 
-  it('maps wrong password and unknown email to the shared message', () => {
-    expect(getAuthErrorMessage({ code: 'auth/wrong-password' })).toBe(
-      CREDENTIAL_MESSAGE,
-    )
-    expect(getAuthErrorMessage({ code: 'auth/user-not-found' })).toBe(
-      CREDENTIAL_MESSAGE,
-    )
+  it('translates known backend validation and network errors', () => {
+    const translate = vi.fn((key) => `translated:${key}`)
+    expect(getAuthErrorMessage({ code: 'INVALID_EMAIL' }, translate))
+      .toBe('translated:auth.emailInvalid')
+    expect(getAuthErrorMessage({ code: 'NETWORK_ERROR' }, translate))
+      .toBe('translated:auth.networkError')
   })
 
-  it('reads the code from a FirebaseError-shaped Error instance', () => {
-    const error = firebaseError(
-      'auth/wrong-password',
-      'The password is invalid or the user does not have a password.',
-    )
-    expect(getAuthErrorMessage(error)).toBe(CREDENTIAL_MESSAGE)
+  it('shows safe backend validation messages and actionable duplicate-email feedback', () => {
+    expect(getAuthErrorMessage({
+      type: 'validation',
+      code: 'EMAIL_REQUIRED',
+      message: 'Email is required.',
+    })).toBe('Email is required.')
+    expect(getAuthErrorMessage({ code: 'EMAIL_ALREADY_EXISTS' }))
+      .toBe('An account with this email already exists. Please sign in instead.')
+    expect(getAuthErrorMessage({ code: 'EMAIL_NOT_VERIFIED' }))
+      .toBe('Verify your email address before signing in.')
   })
 
-  it('maps network failures to the connection message', () => {
-    expect(
-      getAuthErrorMessage({ code: 'auth/network-request-failed' }),
-    ).toBe(
-      'Unable to connect. Please check your internet connection and try again.',
-    )
-  })
-
-  it('falls back to a friendly message for unexpected errors', () => {
-    expect(getAuthErrorMessage({ code: 'auth/quota-exceeded' })).toBe(
-      'Something went wrong. Please try again.',
-    )
-    expect(getAuthErrorMessage(new Error('boom'))).toBe(
-      'Something went wrong. Please try again.',
-    )
-    expect(getAuthErrorMessage(undefined)).toBe(
-      'Something went wrong. Please try again.',
-    )
+  it('uses a friendly fallback without exposing unexpected server details', () => {
+    expect(getAuthErrorMessage(new Error('private server detail')))
+      .toBe('Something went wrong. Please try again.')
+    expect(getAuthErrorMessage(undefined))
+      .toBe('Something went wrong. Please try again.')
   })
 })

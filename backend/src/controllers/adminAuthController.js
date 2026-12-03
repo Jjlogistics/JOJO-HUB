@@ -1,25 +1,40 @@
-import { initializeFirebaseAdmin, FIREBASE_ADMIN_APP_NAME } from '../config/firebaseAdmin.js'
-import { normalizeEmail } from '../utils/emailIdentity.js'
-import { signAccessToken, signRefreshToken, hashToken } from '../utils/authTokens.js'
-import { ObjectId } from 'mongodb'
 import { getDatabase } from '../config/db.js'
 import { AdminRepository } from '../repositories/adminRepository.js'
+import {
+  signAccessToken,
+  signRefreshToken,
+  hashToken,
+  verifyPassword,
+  verifyRefreshToken,
+} from '../utils/authTokens.js'
 import { hasPermission } from '../models/adminModel.js'
+import { normalizeEmail } from '../utils/emailIdentity.js'
+import { ObjectId } from 'mongodb'
 
 function apiError(res, status, code, message) {
   return res.status(status).json({ error: { code, message } })
 }
 
-function classifyFirebaseError(error) {
-  const code = error?.code || ''
-  const message = error?.message || ''
-  if (code.includes('user-not-found') || message.includes('user-not-found')) {
-    return { status: 401, code: 'ADMIN_NOT_FOUND', message: 'No administrator account matches this Firebase identity.' }
+function adminCookieOptions() {
+  const production = process.env.NODE_ENV === 'production'
+  return {
+    httpOnly: true,
+    secure: production,
+    sameSite: production ? 'none' : 'lax',
+    path: '/',
   }
-  if (code.includes('invalid-id-token') || message.includes('invalid-id-token')) {
-    return { status: 401, code: 'INVALID_FIREBASE_TOKEN', message: 'The Firebase identity token is invalid.' }
-  }
-  return { status: 503, code: 'FIREBASE_ADMIN_UNAVAILABLE', message: 'Firebase authentication is temporarily unavailable.' }
+}
+
+function setAdminSessionCookies(res, accessToken, refreshToken) {
+  const options = adminCookieOptions()
+  res.cookie('adminAccessToken', accessToken, { ...options, maxAge: 15 * 60 * 1000 })
+  res.cookie('adminRefreshToken', refreshToken, { ...options, maxAge: 7 * 24 * 60 * 60 * 1000 })
+}
+
+function clearAdminSessionCookies(res) {
+  const options = adminCookieOptions()
+  res.clearCookie('adminAccessToken', options)
+  res.clearCookie('adminRefreshToken', options)
 }
 
 const ALL_ADMIN_PERMISSIONS = [
@@ -28,51 +43,20 @@ const ALL_ADMIN_PERMISSIONS = [
   'inventory:read', 'inventory:write',
   'customers:read', 'customers:write',
   'orders:read', 'orders:write',
+  'tickets:read', 'tickets:write',
   'promotions:read', 'promotions:write', 'promotions:delete',
   'activity:read', 'analytics:read',
   'settings:read', 'settings:write',
   'admins:read', 'admins:write',
+  'suppliers:read', 'suppliers:write', 'suppliers:delete',
+  'refunds:read', 'refunds:write',
+  'disputes:read', 'disputes:write',
+  'payments:read', 'payments:write',
 ]
 
 function permissionsForRole(role) {
   if (!role || typeof role !== 'string') return []
   return ALL_ADMIN_PERMISSIONS.filter((perm) => hasPermission(role, perm))
-}
-
-async function verifyFirebaseIdToken(token) {
-  let adminResult
-  try {
-    adminResult = initializeFirebaseAdmin()
-  } catch {
-    throw { status: 503, code: 'FIREBASE_ADMIN_UNAVAILABLE', message: 'Firebase authentication is unavailable.' }
-  }
-  const { admin, projectId } = adminResult
-  let app
-  try {
-    app = admin.app(FIREBASE_ADMIN_APP_NAME)
-  } catch {
-    throw { status: 503, code: 'FIREBASE_ADMIN_UNAVAILABLE', message: 'Firebase authentication is unavailable.' }
-  }
-  let decoded
-  try {
-    decoded = await admin.auth(app).verifyIdToken(token, true)
-  } catch (error) {
-    throw classifyFirebaseError(error)
-  }
-  if (typeof decoded.uid !== 'string' || !decoded.uid.trim()) {
-    throw { status: 401, code: 'FIREBASE_UID_MISSING', message: 'Firebase identity is missing a UID.' }
-  }
-  if (typeof decoded.email !== 'string' || !decoded.email.trim()) {
-    throw { status: 401, code: 'FIREBASE_EMAIL_MISSING', message: 'Firebase identity has no email address.' }
-  }
-  if (decoded.email_verified !== true) {
-    throw { status: 403, code: 'FIREBASE_EMAIL_UNVERIFIED', message: 'Firebase email must be verified.' }
-  }
-  const normalized = normalizeEmail(decoded.email)
-  if (!normalized.valid) {
-    throw { status: 401, code: 'FIREBASE_EMAIL_INVALID', message: 'Firebase email address is invalid.' }
-  }
-  return { uid: decoded.uid, email: normalized.email, emailNormalized: normalized.emailNormalized }
 }
 
 export function createAdminAuthController({
@@ -93,17 +77,14 @@ export function createAdminAuthController({
   return {
     async login(req, res) {
       try {
-        const { idToken } = req.body || {}
-        if (typeof idToken !== 'string' || !idToken.trim()) {
-          return apiError(res, 400, 'MISSING_ID_TOKEN', 'Firebase ID token is required.')
+        const { email, password } = req.body || {}
+        if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
+          return apiError(res, 400, 'MISSING_CREDENTIALS', 'Email and password are required.')
         }
 
-        let identity
-        try {
-          identity = await verifyFirebaseIdToken(idToken)
-        } catch (error) {
-          const classified = error.status ? error : classifyFirebaseError(error)
-          return apiError(res, classified.status, classified.code, classified.message)
+        const identity = normalizeEmail(email)
+        if (!identity.valid) {
+          return apiError(res, 400, 'INVALID_EMAIL', 'Email address is invalid.')
         }
 
         let admin
@@ -113,8 +94,8 @@ export function createAdminAuthController({
           return apiError(res, 503, 'DATABASE_UNAVAILABLE', 'The administrator directory is unavailable.')
         }
 
-        if (!admin) {
-          return apiError(res, 403, 'ADMIN_NOT_ENROLLED', 'This Firebase identity is not enrolled as an administrator. Contact an authorized operator to create an administrator account.')
+        if (!admin || !admin.passwordHash || !(await verifyPassword(password, admin.passwordHash))) {
+          return apiError(res, 401, 'INVALID_CREDENTIALS', 'Invalid administrator credentials.')
         }
 
         const permissions = permissionsForRole(admin.role || 'ADMIN')
@@ -140,19 +121,7 @@ export function createAdminAuthController({
           return apiError(res, 500, 'SESSION_STORAGE_FAILED', 'Could not store administrator session.')
         }
 
-        const secure = process.env.NODE_ENV === 'production'
-        res.cookie('accessToken', accessToken, {
-          httpOnly: true,
-          secure,
-          sameSite: 'lax',
-          maxAge: 15 * 60 * 1000,
-        })
-        res.cookie('refreshToken', refreshToken, {
-          httpOnly: true,
-          secure,
-          sameSite: 'lax',
-          maxAge: 7 * 24 * 60 * 60 * 1000,
-        })
+        setAdminSessionCookies(res, accessToken, refreshToken)
 
         try {
           await logs?.log?.({
@@ -184,7 +153,7 @@ export function createAdminAuthController({
 
     async logout(req, res) {
       try {
-        const refreshToken = req.cookies?.refreshToken || req.body?.refreshToken
+        const refreshToken = req.cookies?.adminRefreshToken || req.body?.refreshToken
         if (req.admin?.id && refreshToken) {
           try {
             await repository.collection.updateOne(
@@ -194,8 +163,7 @@ export function createAdminAuthController({
           } catch {}
         }
 
-        res.clearCookie('accessToken')
-        res.clearCookie('refreshToken')
+        clearAdminSessionCookies(res)
 
         try {
           await logs?.log?.({
@@ -212,9 +180,48 @@ export function createAdminAuthController({
 
         return res.json({ ok: true })
       } catch {
-        res.clearCookie('accessToken')
-        res.clearCookie('refreshToken')
+        clearAdminSessionCookies(res)
         return res.json({ ok: true })
+      }
+    },
+
+    async refresh(req, res) {
+      try {
+        const refreshToken = req.cookies?.adminRefreshToken || req.body?.refreshToken
+        const payload = verifyRefreshToken(refreshToken, jwtRefreshSecret)
+        const admin = await repository.findById(payload.sub)
+        if (!admin) return apiError(res, 401, 'INVALID_REFRESH_TOKEN', 'Session refresh failed.')
+        const oldHash = hashToken(refreshToken)
+        const storedTokens = admin.refreshTokens || []
+        if (!storedTokens.includes(oldHash)) {
+          await repository.collection.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } })
+          return apiError(res, 401, 'INVALID_REFRESH_TOKEN', 'Session refresh failed.')
+        }
+
+        const permissions = permissionsForRole(admin.role || 'ADMIN')
+        const nextRefreshToken = signRefreshToken({ _id: admin._id.toString() }, jwtRefreshSecret)
+        const nextAccessToken = signAccessToken({
+          _id: admin._id.toString(),
+          role: admin.role || 'ADMIN',
+          email: admin.email,
+          permissions,
+        }, jwtSecret)
+        const nextTokens = storedTokens
+          .filter((token) => token !== oldHash)
+          .concat(hashToken(nextRefreshToken))
+        const result = await repository.collection.updateOne(
+          { _id: admin._id, refreshTokens: oldHash },
+          { $set: { refreshTokens: nextTokens } },
+        )
+        if (result.modifiedCount !== 1) {
+          await repository.collection.updateOne({ _id: admin._id }, { $set: { refreshTokens: [] } })
+          return apiError(res, 401, 'INVALID_REFRESH_TOKEN', 'Session refresh failed.')
+        }
+
+        setAdminSessionCookies(res, nextAccessToken, nextRefreshToken)
+        return res.json({ accessToken: nextAccessToken })
+      } catch {
+        return apiError(res, 401, 'INVALID_REFRESH_TOKEN', 'Session refresh failed.')
       }
     },
 

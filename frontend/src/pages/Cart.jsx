@@ -48,7 +48,7 @@ export default function Cart() {
   )
 
   return (
-    <main className="cart-page">
+    <div className="cart-page">
       <SEO
         title={metadata.title}
         description={metadata.description}
@@ -56,9 +56,9 @@ export default function Cart() {
         robots={metadata.robots}
       />
       <div className="container">
-        <nav className="cart-breadcrumbs" aria-label="Breadcrumb">
+        <div className="cart-breadcrumbs">
           <Breadcrumbs items={breadcrumbItems} />
-        </nav>
+        </div>
 
         <CartHeader cartCount={cartCount} />
 
@@ -99,6 +99,6 @@ export default function Cart() {
           </>
         )}
       </div>
-    </main>
+    </div>
   )
 }

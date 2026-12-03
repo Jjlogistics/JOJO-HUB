@@ -20,7 +20,6 @@ test('user model enforces normalized email consistency and identity indexes', ()
   assert.deepEqual(userModel.indexes, [
     { key: { email: 1 }, unique: true },
     { key: { emailNormalized: 1 }, unique: true, sparse: true },
-    { key: { firebaseUid: 1 }, unique: true, sparse: true },
   ])
 })
 
@@ -102,7 +101,6 @@ function publishedProduct(overrides = {}) {
 
 test('product model accepts a valid draft document', () => {
   const result = productModel.validate(draftProduct({
-    firebaseProductId: 'rose-01',
     sku: 'ROSE-01',
     subcategoryId: 'fresh-bouquets',
     subcategory: 'fresh-bouquets',
@@ -320,14 +318,10 @@ test('product model safely rejects null, undefined, arrays and primitive inputs'
   }
 })
 
-test('product model accepts JavaScript and Firebase-compatible timestamps', () => {
+test('product model accepts JavaScript dates and ISO date strings', () => {
   const timestampFormats = [
     new Date('2026-11-06T00:00:00.000Z'),
     '2026-11-06T00:00:00.000Z',
-    { seconds: 1791331200, nanoseconds: 123000000 },
-    { _seconds: 1791331200, _nanoseconds: 123000000 },
-    { toDate: () => new Date('2026-11-06T00:00:00.000Z') },
-    { toMillis: () => 1791331200123 },
   ]
 
   for (const timestamp of timestampFormats) {
@@ -368,7 +362,7 @@ test('product model rejects invalid timestamps', () => {
   })).valid, false)
 })
 
-test('product model uses Firebase-compatible evidence references', () => {
+test('product model accepts normalized evidence references', () => {
   for (const sourceRef of [
     'supplier/rose/price-001',
     'https://supplier.example/price?id=123',
@@ -420,7 +414,7 @@ test('product model deeply validates legitimate nested supplier migration data',
       supplierStock: 25,
       supplierStockStatus: 'active',
       supplierShippingInfo: '7 days',
-      supplierLastCheckedAt: { seconds: 1791331200, nanoseconds: 0 },
+      supplierLastCheckedAt: new Date('2026-11-06T00:00:00.000Z'),
       supplierImages: [{
         url: 'https://supplier.example/rose.jpg',
         altText: 'Supplier rose image',
@@ -465,7 +459,7 @@ test('order model rejects negative total', () => {
   assert.equal(result.valid, false)
 })
 
-test('product model accepts legacy Firebase image records and derives deterministic metadata', () => {
+test('product model accepts image records and derives deterministic metadata', () => {
   const result = productModel.validate(publishedProduct({
     images: [
       { url: '/products/rose-bouquet.jpg', altText: 'Red rose bouquet' },

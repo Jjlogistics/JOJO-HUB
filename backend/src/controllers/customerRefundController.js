@@ -22,7 +22,7 @@ export function createCustomerRefundController({ refundService, orderRepository 
   return {
     async list(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }
@@ -40,7 +40,7 @@ export function createCustomerRefundController({ refundService, orderRepository 
 
     async get(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }
@@ -62,7 +62,7 @@ export function createCustomerRefundController({ refundService, orderRepository 
 
     async create(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }
@@ -111,7 +111,7 @@ export function createCustomerRefundController({ refundService, orderRepository 
 
     async getEligibleOrders(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }

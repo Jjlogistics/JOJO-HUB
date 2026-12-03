@@ -1,17 +1,19 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuthMiddleware.js'
 import { createCustomerDisputeController } from '../controllers/customerDisputeController.js'
 import { DisputeRepository } from '../repositories/disputeRepository.js'
 import { DisputeService } from '../services/disputeService.js'
 import { OrderRepository } from '../repositories/orderRepository.js'
 
 export function createCustomerDisputeRoutes(db, {
-  authenticate = createFirebaseAuthMiddleware(),
+  authenticate,
   disputeRepository,
   disputeService,
   orderRepository,
 } = {}) {
+  if (typeof authenticate !== 'function') {
+    throw new Error('authenticate middleware is required for customer dispute routes.')
+  }
   const router = Router()
   const limiter = rateLimit({
     windowMs: 60 * 1000,
@@ -30,10 +32,10 @@ export function createCustomerDisputeRoutes(db, {
 
   router.use(limiter, authenticate)
 
-  router.post('/disputes', controller.create)
-  router.get('/disputes', controller.list)
-  router.get('/disputes/:id', controller.get)
-  router.post('/disputes/:id/messages', controller.addMessage)
+  router.post('/', controller.create)
+  router.get('/', controller.list)
+  router.get('/:id', controller.get)
+  router.post('/:id/messages', controller.addMessage)
 
   return router
 }

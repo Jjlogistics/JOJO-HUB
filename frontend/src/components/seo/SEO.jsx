@@ -1,4 +1,5 @@
 import { Helmet } from 'react-helmet-async'
+import { useTranslation } from 'react-i18next'
 import { siteConfig } from '../../config/site'
 import { serializeStructuredData } from './structuredData'
 
@@ -15,6 +16,8 @@ export default function SEO({
   noindex = false,
   nofollow = false,
 }) {
+  const { i18n } = useTranslation()
+  const lang = i18n?.language || 'en'
   const pageTitle = title || siteConfig.defaultTitle
   const pageDescription = description || siteConfig.defaultDescription
   const pageCanonical = siteConfig.url
@@ -35,7 +38,7 @@ export default function SEO({
 
   return (
     <Helmet>
-      <html lang="en" />
+      <html lang={lang} />
       <title>{pageTitle}</title>
       <meta name="description" content={pageDescription} />
       <meta name="robots" content={robotsContent} />

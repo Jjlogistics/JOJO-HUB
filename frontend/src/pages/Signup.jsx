@@ -1,16 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
-  AlertTriangle,
   CheckCircle2,
-  MailWarning,
-  RotateCw,
+  AlertTriangle,
   UserPlus,
 } from 'lucide-react'
 import SEO from '../components/seo/SEO'
 import PasswordInput from '../components/auth/PasswordInput'
 import PasswordStrengthIndicator from '../components/auth/PasswordStrengthIndicator'
-import GoogleIcon from '../components/auth/GoogleIcon'
 import CountrySelect from '../components/common/CountrySelect'
 import { useAuth } from '../hooks/useAuth'
 import {
@@ -20,12 +17,10 @@ import {
 } from '../utils/phoneValidation'
 import { getSafeRedirect } from '../utils/redirect'
 import { getAuthErrorMessage } from '../utils/authErrors'
-import { getFirestoreErrorMessage } from '../utils/firestoreErrors'
 import {
   evaluatePassword,
   getPasswordErrors,
 } from '../utils/passwordValidation'
-import { createProfile } from '../services/profileService'
 import { getPageMetadata } from '../config/site'
 
 const INITIAL_VALUES = {
@@ -41,12 +36,7 @@ const INITIAL_VALUES = {
 export default function Signup() {
   const {
     signUp,
-    signInWithGoogle,
-    sendEmailVerification,
-    refreshAuthUser,
-    signOut,
     isAuthenticated,
-    user,
   } = useAuth()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
@@ -58,14 +48,7 @@ export default function Signup() {
   const [formError, setFormError] = useState('')
   const [statusMessage, setStatusMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [isGoogleSubmitting, setIsGoogleSubmitting] = useState(false)
-  const [accountCreated, setAccountCreated] = useState(false)
-  const [profileSaved, setProfileSaved] = useState(false)
-  const [profileError, setProfileError] = useState('')
-  const [isRetryingProfile, setIsRetryingProfile] = useState(false)
-  const [resendState, setResendState] = useState('idle')
-  const [isRefreshing, setIsRefreshing] = useState(false)
-  const [isSigningOut, setIsSigningOut] = useState(false)
+  const [verificationSent, setVerificationSent] = useState(false)
   const fieldRefs = useRef({})
 
   const passwordEvaluation = useMemo(
@@ -76,10 +59,10 @@ export default function Signup() {
   const dialingCode = getDialingCode(values.country)
 
   useEffect(() => {
-    if (isAuthenticated && !accountCreated) {
+    if (isAuthenticated && !verificationSent) {
       navigate(redirect, { replace: true })
     }
-  }, [isAuthenticated, accountCreated, navigate, redirect])
+  }, [isAuthenticated, verificationSent, navigate, redirect])
 
   function updateField(field, value) {
     setValues((prev) => ({ ...prev, [field]: value }))
@@ -188,44 +171,16 @@ export default function Signup() {
     setIsSubmitting(true)
     setFormError('')
     setStatusMessage('')
-    setProfileError('')
 
     try {
-      const credential = await signUp(values.email.trim(), values.password)
-
-      // The authentication account now exists. From this point
-      // forward always show the verification panel — even if the
-      // verification email or profile creation fails — so the
-      // customer is never left wondering whether the account
-      // was created, and retrying never creates a second account.
-      setAccountCreated(true)
-
-      try {
-        await sendEmailVerification()
-        setResendState('sent')
-      } catch (verificationError) {
-        // The account exists; only the verification email
-        // failed. Keep the resend button enabled.
-        setResendState('error')
-        setFormError(getAuthErrorMessage(verificationError))
-      }
-
-      // The authentication account now exists. Attempt to create the
-      // matching Firestore profile. If this fails, the account is still
-      // valid and verified — surface a recoverable error instead of
-      // pretending everything succeeded, and never re-run signUp here.
-      try {
-        await createProfile(credential.user.uid, {
-          firstName: values.firstName,
-          lastName: values.lastName,
-          email: values.email.trim(),
-          country: values.country,
-          phone: toInternationalPhone(values.phone, values.country),
-        })
-        setProfileSaved(true)
-      } catch (profileError) {
-        setProfileError(getFirestoreErrorMessage(profileError))
-      }
+      await signUp(values.email.trim(), values.password, {
+        name: `${values.firstName.trim()} ${values.lastName.trim()}`,
+        firstName: values.firstName.trim(),
+        lastName: values.lastName.trim(),
+        country: values.country,
+        phone: toInternationalPhone(values.phone, values.country),
+      })
+      setVerificationSent(true)
     } catch (error) {
       setFormError(getAuthErrorMessage(error))
       setIsSubmitting(false)
@@ -233,89 +188,6 @@ export default function Signup() {
     }
 
     setIsSubmitting(false)
-  }
-
-  async function handleRetryProfileCreation() {
-    if (!user) return
-    setIsRetryingProfile(true)
-    setProfileError('')
-
-    try {
-      await createProfile(user.uid, {
-        firstName: values.firstName,
-        lastName: values.lastName,
-        email: values.email.trim(),
-        country: values.country,
-        phone: toInternationalPhone(values.phone, values.country),
-      })
-      setProfileSaved(true)
-    } catch (profileError) {
-      setProfileError(getFirestoreErrorMessage(profileError))
-    } finally {
-      setIsRetryingProfile(false)
-    }
-  }
-
-  async function handleGoogleSignIn() {
-    setIsGoogleSubmitting(true)
-    setFormError('')
-    setStatusMessage('')
-
-    try {
-      await signInWithGoogle()
-      navigate(redirect, { replace: true })
-    } catch (error) {
-      setFormError(getAuthErrorMessage(error))
-    } finally {
-      setIsGoogleSubmitting(false)
-    }
-  }
-
-  async function handleResendVerification() {
-    setResendState('sending')
-    setFormError('')
-
-    try {
-      await sendEmailVerification()
-      setResendState('sent')
-      setStatusMessage('Verification email sent.')
-    } catch (error) {
-      setResendState('error')
-      setFormError(getAuthErrorMessage(error))
-    }
-  }
-
-  async function handleRefreshVerification() {
-    setIsRefreshing(true)
-    setFormError('')
-
-    try {
-      const currentUser = await refreshAuthUser()
-      if (currentUser?.emailVerified) {
-        navigate(redirect, { replace: true })
-      } else {
-        setStatusMessage(
-          'Email not verified yet. Please check your inbox and click the verification link.',
-        )
-      }
-    } catch (error) {
-      setFormError(getAuthErrorMessage(error))
-    } finally {
-      setIsRefreshing(false)
-    }
-  }
-
-  async function handleSignOut() {
-    setIsSigningOut(true)
-
-    try {
-      await signOut()
-      navigate('/login', { replace: true })
-    } catch (error) {
-      setFormError(getAuthErrorMessage(error))
-    } finally {
-      setIsSigningOut(false)
-    }
   }
 
   const metadata = getPageMetadata('signup')
@@ -336,7 +208,7 @@ export default function Signup() {
   ]
 
   return (
-    <main className="auth-page">
+    <div className="auth-page">
       <SEO
         title={metadata.title}
         description={metadata.description}
@@ -355,90 +227,27 @@ export default function Signup() {
           </p>
         </header>
 
-        {accountCreated ? (
+        {verificationSent ? (
           <section
             className="auth-verification-panel"
             aria-labelledby="signup-verification-heading"
           >
             <h2 id="signup-verification-heading">
-              <MailWarning size={18} aria-hidden="true" />
-              Verify your email address
+              <CheckCircle2 size={18} aria-hidden="true" />
+              Check your email
             </h2>
             <p>
-              Your account has been created. Please verify
-              your email address before continuing — we sent
-              a verification message to{' '}
-              <strong>{values.email.trim()}</strong>. Click
-              the link in the email to confirm your address.
+              We sent a verification link to <strong>{values.email.trim()}</strong>.
+              Verify your email before signing in. The link expires in 24 hours.
             </p>
             <div className="auth-verification-actions">
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={handleResendVerification}
-                disabled={resendState === 'sending' || resendState === 'sent'}
-              >
-                <RotateCw
-                  size={15}
-                  aria-hidden="true"
-                  className={resendState === 'sending' ? 'spin' : ''}
-                />
-                {resendState === 'sending'
-                  ? 'Sending…'
-                  : resendState === 'sent'
-                    ? 'Verification email sent'
-                    : 'Resend verification email'}
-              </button>
-              <button
-                type="button"
+              <Link
                 className="btn btn-primary"
-                onClick={handleRefreshVerification}
-                disabled={isRefreshing}
+                to={`/login?redirect=${encodeURIComponent(redirect)}`}
               >
-                {isRefreshing ? 'Checking…' : 'Check verification status'}
-              </button>
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={handleSignOut}
-                disabled={isSigningOut}
-              >
-                {isSigningOut ? 'Signing out…' : 'Sign out'}
-              </button>
+                Continue to sign in
+              </Link>
             </div>
-
-            {profileSaved && (
-              <p className="auth-status" role="status">
-                <CheckCircle2 size={16} aria-hidden="true" />
-                Your profile details were saved to your account.
-              </p>
-            )}
-
-            {profileError && (
-              <div className="auth-profile-warning" role="alert">
-                <p className="auth-profile-warning-title">
-                  <AlertTriangle size={16} aria-hidden="true" />
-                  Account created, but profile details were not saved yet.
-                </p>
-                <p>{profileError}</p>
-                <p>Your sign-in account and verification email are unaffected.</p>
-                <button
-                  type="button"
-                  className="btn btn-secondary"
-                  onClick={handleRetryProfileCreation}
-                  disabled={isRetryingProfile}
-                >
-                  {isRetryingProfile ? 'Retrying…' : 'Retry saving profile'}
-                </button>
-              </div>
-            )}
-
-            {formError && (
-              <p className="auth-alert" role="alert">
-                <AlertTriangle size={16} aria-hidden="true" />
-                {formError}
-              </p>
-            )}
           </section>
         ) : (
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
@@ -665,20 +474,6 @@ export default function Signup() {
               {isSubmitting ? 'Creating account…' : 'Create Account'}
             </button>
 
-            <div className="auth-divider" aria-hidden="true">
-              <span>or continue with</span>
-            </div>
-
-            <button
-              type="button"
-              className={`btn btn-google${isGoogleSubmitting ? ' btn-loading' : ''}`}
-              onClick={handleGoogleSignIn}
-              disabled={isSubmitting || isGoogleSubmitting}
-            >
-              <GoogleIcon />
-              {isGoogleSubmitting ? 'Continuing with Google…' : 'Continue with Google'}
-            </button>
-
             <p className="auth-switch">
               Already have an account?{' '}
               <Link to={`/login?redirect=${encodeURIComponent(redirect)}`}>
@@ -688,6 +483,6 @@ export default function Signup() {
           </form>
         )}
       </div>
-    </main>
+    </div>
   )
 }

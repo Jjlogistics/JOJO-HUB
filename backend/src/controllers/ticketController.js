@@ -11,8 +11,8 @@ export function createTicketController({ ticketService } = {}) {
   return {
     async create(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
-        const customerEmail = req.firebaseIdentity?.email
+        const customerId = req.user?.id
+        const customerEmail = req.user?.email
         if (!customerId || !customerEmail) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }
@@ -45,7 +45,7 @@ export function createTicketController({ ticketService } = {}) {
 
     async list(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }
@@ -63,7 +63,7 @@ export function createTicketController({ ticketService } = {}) {
 
     async get(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
+        const customerId = req.user?.id
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }
@@ -82,8 +82,8 @@ export function createTicketController({ ticketService } = {}) {
 
     async reply(req, res) {
       try {
-        const customerId = req.firebaseIdentity?.uid
-        const customerEmail = req.firebaseIdentity?.email
+        const customerId = req.user?.id
+        const customerEmail = req.user?.email
         if (!customerId) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Authentication is required.')
         }

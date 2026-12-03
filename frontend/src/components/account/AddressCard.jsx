@@ -6,6 +6,7 @@ import {
   Star,
   Trash2,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { getCountryByCode } from '../../data/countries'
 import { formatPhoneForDisplay } from '../../utils/phoneValidation'
 
@@ -21,6 +22,7 @@ export default function AddressCard({
   onDelete,
   onSetDefault,
 }) {
+  const { t } = useTranslation()
   const LabelIcon = LABEL_ICONS[address.label] || MapPin
   const country = getCountryByCode(address.country)
   const line1 = [address.street, address.apartment]
@@ -42,7 +44,7 @@ export default function AddressCard({
           {address.isDefault && (
             <span className="address-card-badge">
               <Star size={12} aria-hidden="true" />
-              Default
+              {t('account.defaultAddress')}
             </span>
           )}
         </span>
@@ -50,32 +52,32 @@ export default function AddressCard({
 
       <dl className="address-card-body">
         <div className="address-card-row">
-          <dt className="sr-only">Name</dt>
+          <dt className="sr-only">{t('account.srName')}</dt>
           <dd>
             {address.firstName} {address.lastName}
           </dd>
         </div>
         {line1 && (
           <div className="address-card-row">
-            <dt className="sr-only">Street address</dt>
+            <dt className="sr-only">{t('account.srStreetAddress')}</dt>
             <dd>{line1}</dd>
           </div>
         )}
         {line2 && (
           <div className="address-card-row">
-            <dt className="sr-only">City and region</dt>
+            <dt className="sr-only">{t('account.srCityRegion')}</dt>
             <dd>{line2}</dd>
           </div>
         )}
         {country && (
           <div className="address-card-row">
-            <dt className="sr-only">Country</dt>
+            <dt className="sr-only">{t('account.srCountry')}</dt>
             <dd>{country.name}</dd>
           </div>
         )}
         {address.phone && (
           <div className="address-card-row">
-            <dt className="sr-only">Phone</dt>
+            <dt className="sr-only">{t('account.srPhone')}</dt>
             <dd>
               <a
                 className="address-card-phone"
@@ -97,7 +99,7 @@ export default function AddressCard({
             disabled={isPending}
           >
             <Star size={15} aria-hidden="true" />
-            Set as Default
+            {t('account.setAsDefaultAddress')}
           </button>
         )}
         <button
@@ -107,7 +109,7 @@ export default function AddressCard({
           disabled={isPending}
         >
           <Pencil size={15} aria-hidden="true" />
-          Edit
+          {t('common.edit')}
         </button>
         <button
           type="button"
@@ -116,7 +118,7 @@ export default function AddressCard({
           disabled={isPending}
         >
           <Trash2 size={15} aria-hidden="true" />
-          Delete
+          {t('common.delete')}
         </button>
       </footer>
     </article>

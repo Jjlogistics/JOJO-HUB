@@ -1,15 +1,17 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuthMiddleware.js'
 import { createCatalogController } from '../controllers/catalogController.js'
 import { CatalogService } from '../services/catalogService.js'
 import { ProductRepository } from '../repositories/productRepository.js'
 import { CategoryRepository } from '../repositories/categoryRepository.js'
 
 export function createCatalogRoutes(db, {
-  authenticate = createFirebaseAuthMiddleware(),
+  authenticate,
   catalogService,
 } = {}) {
+  if (typeof authenticate !== 'function') {
+    throw new Error('authenticate middleware is required for catalog routes.')
+  }
   const router = Router()
   const catalogueLimiter = rateLimit({
     windowMs: 60 * 1000,

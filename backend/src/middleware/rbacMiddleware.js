@@ -4,7 +4,7 @@ import { hasPermission } from '../models/adminModel.js'
 export function createAdminAuthMiddleware(jwtSecret) {
   return (req, res, next) => {
     const header = req.headers.authorization || ''
-    const token = header.startsWith('Bearer ') ? header.slice(7) : req.cookies?.accessToken
+    const token = header.startsWith('Bearer ') ? header.slice(7) : req.cookies?.adminAccessToken
     if (!token) return res.status(401).json({ error: { code: 'AUTHENTICATION_REQUIRED', message: 'Administrator authentication is required.' } })
     try {
       const payload = verifyAccessToken(token, jwtSecret)

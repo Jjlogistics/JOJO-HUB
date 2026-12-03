@@ -2,12 +2,17 @@
   --color-primary: #0f5132;
   --color-primary-dark: #164a35;
   --color-primary-deep: #164a35;
-  --color-accent: #c9a86a;
+    --color-accent: #c9a86a;
+    /* Lightened accent for small text on the deep green sections. The base
+       accent only reaches 3.58:1 on its own 15% tinted chip, below the 4.5:1
+       threshold for normal text; this tone reaches 4.60:1. */
+    --color-accent-on-dark: #e0c893;
   --color-background: #faf9f6;
   --color-warm-white: #faf9f6;
   --color-white: #ffffff;
   --color-text: #171717;
   --color-text-secondary: #667085;
+  --color-text-muted: var(--color-text-secondary);
   --color-footer: #0b2f20;
   --color-charcoal: #171717;
   --color-slate: #667085;
@@ -30,19 +35,25 @@
   --radius-md: 14px;
   --radius-lg: 22px;
   --radius-pill: 999px;
+  --radius-full: var(--radius-pill);
   --container-max: 1280px;
   --container-narrow: 720px;
   --page-gutter: clamp(1rem, 2.2vw, 2rem);
   --section-gap: clamp(3rem, 6vw, 6rem);
   --space-1: 0.25rem;
+  --space-0-5: 0.125rem;
   --space-2: 0.5rem;
+  --space-2-5: 0.625rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
   --space-5: 1.25rem;
   --space-6: 1.5rem;
+  --space-7: 1.75rem;
   --space-8: 2rem;
+  --space-9: 2.25rem;
   --space-10: 2.5rem;
   --space-12: 3rem;
+  --space-14: 3.5rem;
   --space-16: 4rem;
   --space-20: 5rem;
   --font-sans: 'Inter', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;

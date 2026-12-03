@@ -4,6 +4,7 @@ import {
   Home,
   Store,
 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export default function SpecialDeliveryStatus({
   specialDeliveryLines,
@@ -12,11 +13,12 @@ export default function SpecialDeliveryStatus({
   deliveryMethod,
   onDeliveryMethodChange,
 }) {
+  const { t } = useTranslation()
   if (!specialDeliveryLines || specialDeliveryLines.length === 0) {
     return null
   }
 
-  const destinationName = country?.name || 'your destination'
+  const destinationName = country?.name || t('common.notProvided')
 
   return (
     <section
@@ -27,7 +29,7 @@ export default function SpecialDeliveryStatus({
         id="checkout-special-delivery-heading"
         className="checkout-section-title"
       >
-        Special Delivery
+        {t('product.specialDelivery')}
       </h2>
 
       <ul className="checkout-special-items">
@@ -37,10 +39,10 @@ export default function SpecialDeliveryStatus({
               {item.productName}
             </span>
             <span className="checkout-special-item-detail">
-              {option.name} · Estimated: {option.deliveryTime}
+              {option.name} · {t('checkout.estimatedTime', { time: option.deliveryTime })}
             </span>
             <span className="checkout-special-item-destinations">
-              Destinations: {option.countries.join(', ')}
+              {t('checkout.destinations', { countries: option.countries.join(', ') })}
             </span>
           </li>
         ))}
@@ -48,7 +50,7 @@ export default function SpecialDeliveryStatus({
 
       {evaluation.stage === 'evaluating' && (
         <p className="checkout-special-status" role="status">
-          Evaluating delivery availability for {destinationName}…
+          {t('checkout.specialDeliveryEvaluating', { destination: destinationName })}
         </p>
       )}
 
@@ -58,9 +60,7 @@ export default function SpecialDeliveryStatus({
           role="status"
         >
           <CheckCircle2 size={16} aria-hidden="true" />
-          Preliminary check: special delivery is available to {destinationName}.
-          Delivery times are estimates, and final serviceability is confirmed
-          before fulfillment.
+          {t('checkout.specialDeliveryAvailable', { destination: destinationName })}
         </p>
       )}
 
@@ -68,12 +68,14 @@ export default function SpecialDeliveryStatus({
         <div className="checkout-special-result checkout-special-result--unavailable">
           <p role="alert">
             <AlertTriangle size={16} aria-hidden="true" />
-            Special delivery is not currently available to {destinationName} for{' '}
-            {evaluation.ineligibleCount}{' '}
-            {evaluation.ineligibleCount === 1 ? 'item' : 'items'} in your cart.
+            {t('checkout.specialDeliveryUnavailable', {
+              destination: destinationName,
+              count: evaluation.ineligibleCount,
+              itemLabel: evaluation.ineligibleCount === 1 ? 'item' : 'items',
+            })}
           </p>
           <fieldset className="checkout-delivery-method">
-            <legend>How should these items be handled?</legend>
+            <legend>{t('checkout.howHandle')}</legend>
             <label className="checkout-method-option">
               <input
                 type="radio"
@@ -85,12 +87,10 @@ export default function SpecialDeliveryStatus({
               <span className="checkout-method-content">
                 <span className="checkout-method-label">
                   <Home size={15} aria-hidden="true" />
-                  Home Delivery
+                  {t('checkout.homeDelivery')}
                 </span>
                 <span className="checkout-method-note">
-                  Special-delivery items cannot be delivered to{' '}
-                  {destinationName} at this time. Other items in your order can
-                  continue to home delivery.
+                  {t('checkout.homeDeliveryNote', { destination: destinationName })}
                 </span>
               </span>
             </label>
@@ -105,11 +105,10 @@ export default function SpecialDeliveryStatus({
               <span className="checkout-method-content">
                 <span className="checkout-method-label">
                   <Store size={15} aria-hidden="true" />
-                  Store Pickup
+                  {t('checkout.storePickup')}
                 </span>
                 <span className="checkout-method-note">
-                  Store pickup locations are being finalized. Availability will
-                  be confirmed for your area before payment.
+                  {t('checkout.pickupNote')}
                 </span>
               </span>
             </label>

@@ -1,30 +1,34 @@
 import { NavLink } from 'react-router-dom'
 import CategoryMenu from './CategoryMenu'
-
-const navItems = [
-  { to: '/', label: 'Home' },
-  { to: '/shop', label: 'Shop' },
-  { to: '/about', label: 'About' },
-  { to: '/how-it-works', label: 'How It Works' },
-  { to: '/contact', label: 'Contact' },
-]
+import { useTranslation } from 'react-i18next'
 
 export default function DesktopNavigation({ className = '' }) {
+  const { t } = useTranslation()
+  const navItems = [
+    { to: '/', label: t('navigation.home') },
+    { to: '/shop', label: t('navigation.shop') },
+    { to: '/about', label: t('navigation.about') },
+    { to: '/how-it-works', label: t('navigation.howItWorks') },
+    { to: '/contact', label: t('navigation.contact') }
+  ]
+
+  // A plain list of links. The previous menubar/menuitem markup declared a
+  // composite widget that no keyboard interaction implemented, and its
+  // CategoryMenu child was not an allowed menubar child.
   return (
-    <nav className={`desktop-nav ${className}`} aria-label="Main navigation">
-      <ul className="nav-list" role="menubar">
+    <nav className={`desktop-nav ${className}`} aria-label={t('header.mainNavigation')}>
+      <ul className="nav-list">
         {navItems.map((item) => (
-          <li key={item.to} role="none">
+          <li key={item.to}>
             <NavLink
               to={item.to}
               className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              role="menuitem"
             >
               {item.label}
             </NavLink>
           </li>
         ))}
-        <li role="none">
+        <li>
           <CategoryMenu />
         </li>
       </ul>

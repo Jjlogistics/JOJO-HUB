@@ -14,6 +14,7 @@ Environment variables and secrets
 .env.*
 !.env.example
 !.env.*.example
+.kilo
 
 Firebase local configuration and emulator data
 
@@ -23,6 +24,8 @@ firestore-debug.log
 ui-debug.log
 *-debug.log
 emulator-data/
+.catalog-emulator-credentials.json
+.catalog-sandbox-fixture-manifest.json
 
 Firebase service-account credentials
 

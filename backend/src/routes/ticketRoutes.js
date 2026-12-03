@@ -1,15 +1,17 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
-import { createFirebaseAuthMiddleware } from '../middleware/firebaseAuthMiddleware.js'
 import { createTicketController } from '../controllers/ticketController.js'
 import { TicketRepository } from '../repositories/ticketRepository.js'
 import { TicketService } from '../services/ticketService.js'
 
 export function createTicketRoutes(db, {
-  authenticate = createFirebaseAuthMiddleware(),
+  authenticate,
   ticketRepository,
   ticketService,
 } = {}) {
+  if (typeof authenticate !== 'function') {
+    throw new Error('authenticate middleware is required for ticket routes.')
+  }
   const router = Router()
   const limiter = rateLimit({
     windowMs: 60 * 1000,

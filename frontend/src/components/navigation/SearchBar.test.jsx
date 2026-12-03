@@ -4,6 +4,21 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SearchBar from './SearchBar'
 
+// Mock react-i18next
+vi.mock('react-i18next', () => ({
+  I18nextProvider: ({ children }) => children,
+  useTranslation: () => ({
+    t: (key) => {
+      const en = {
+        'header.siteSearch': 'Site search',
+        'header.searchProductsGiftsMore': 'Search products, gifts and more',
+        'header.clearSearch': 'Clear search'
+      };
+      return en[key] || key;
+    }
+  })
+}))
+
 const navigate = vi.hoisted(() => vi.fn())
 
 vi.mock('react-router-dom', async (importOriginal) => {
@@ -32,7 +47,7 @@ describe('SearchBar', () => {
       screen.getByLabelText(/Search products/),
       'rose bouquet',
     )
-    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.click(screen.getByRole('button', { name: 'Site search' }))
 
     expect(navigate).toHaveBeenCalledWith('/shop?search=rose%20bouquet')
   })
@@ -46,7 +61,7 @@ describe('SearchBar', () => {
       </MemoryRouter>,
     )
 
-    await user.click(screen.getByRole('button', { name: 'Search' }))
+    await user.click(screen.getByRole('button', { name: 'Site search' }))
 
     expect(navigate).not.toHaveBeenCalled()
   })
@@ -85,7 +100,7 @@ describe('SearchBar', () => {
     expect(inputs[0]).toHaveValue('rose')
     expect(inputs[1]).toHaveValue('bouquet')
 
-    await user.click(screen.getAllByRole('button', { name: 'Search' })[1])
+    await user.click(screen.getAllByRole('button', { name: 'Site search' })[1])
     expect(navigate).toHaveBeenCalledWith('/shop?search=bouquet')
   })
 })

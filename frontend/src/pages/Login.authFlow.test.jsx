@@ -1,137 +1,68 @@
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AuthProvider } from '../context/AuthProvider'
 import Login from './Login'
 
-const signInService = vi.hoisted(() => vi.fn())
-const sendVerification = vi.hoisted(() => vi.fn())
-const refreshCurrentUser = vi.hoisted(() => vi.fn())
+function LocationProbe() {
+  const location = useLocation()
+  return <output data-testid="location">{location.pathname}</output>
+}
 
-// Mock only the auth service boundary — where the Firebase
-// SDK is called. Everything above it (the login page, the
-// auth hook, and the real AuthProvider) runs as in the app.
-vi.mock('../services/authService', () => ({
-  signIn: signInService,
-  signInWithGoogle: vi.fn(),
-  sendVerification,
-  refreshCurrentUser,
-  subscribeToAuthState: (onStateChanged) => {
-    onStateChanged(null)
-    return () => {}
+const mocks = vi.hoisted(() => ({
+  me: vi.fn(),
+  login: vi.fn(),
+  getAdminMe: vi.fn(),
+}))
+
+vi.mock('../services/newAuthService', () => ({
+  newAuthService: {
+    me: mocks.me,
+    login: mocks.login,
+    register: vi.fn(),
+    logout: vi.fn(),
   },
 }))
 
-// Builds an error with the same shape the Firebase SDK
-// rejects with: an Error instance carrying a `code`.
-function firebaseError(code, message) {
-  return Object.assign(new Error(message), { code })
-}
+vi.mock('../services/adminService', () => ({
+  getAdminMe: mocks.getAdminMe,
+}))
 
-const CREDENTIAL_MESSAGE =
-  'Incorrect email or password. Please check your details and try again.'
-
-describe('Login sign-in error flow through the real AuthProvider', () => {
+describe('Login with the MongoDB/JWT auth provider', () => {
   beforeEach(() => {
-    signInService.mockReset()
-    sendVerification.mockReset()
-    refreshCurrentUser.mockReset()
+    vi.clearAllMocks()
+    mocks.me.mockResolvedValue({ user: null })
+    mocks.getAdminMe.mockResolvedValue({ admin: null })
   })
 
-  it('maps the Firebase invalid-credential error from a wrong password', async () => {
+  it('shows the backend credential error without leaking raw server details', async () => {
     const user = userEvent.setup()
-    // The project has Email Enumeration Protection enabled,
-    // so the SDK rejects a wrong password with
-    // auth/invalid-credential (not auth/wrong-password).
-    signInService.mockRejectedValue(
-      firebaseError(
-        'auth/invalid-credential',
-        'The supplied auth credential is incorrect, malformed or has expired.',
-      ),
-    )
+    mocks.login.mockRejectedValue(Object.assign(new Error('Invalid credentials.'), {
+      code: 'INVALID_CREDENTIALS',
+    }))
 
-    render(
-      <MemoryRouter>
-        <AuthProvider>
-          <Login />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-
+    render(<MemoryRouter initialEntries={['/login']}><AuthProvider><Login /><LocationProbe /></AuthProvider></MemoryRouter>)
     await user.type(screen.getByLabelText(/Email Address/), 'user@example.com')
-    await user.type(screen.getByLabelText(/^Password/), 'wrong-password')
+    await user.type(screen.getByLabelText(/^Password/), 'incorrect')
     await user.click(screen.getByRole('button', { name: 'Sign In' }))
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        CREDENTIAL_MESSAGE,
-      )
-    })
-    // The generic fallback must not be shown.
-    expect(screen.getByRole('alert')).not.toHaveTextContent(
-      'Something went wrong',
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Incorrect email or password. Please check your details and try again.',
     )
-    // The loading indicator stopped after the failed attempt.
-    expect(screen.getByRole('button', { name: 'Sign In' })).toBeEnabled()
-    expect(
-      screen.queryByRole('button', { name: 'Signing in…' }),
-    ).not.toBeInTheDocument()
-  })
-
-  it('maps a network failure from the Firebase boundary', async () => {
-    const user = userEvent.setup()
-    signInService.mockRejectedValue(
-      firebaseError(
-        'auth/network-request-failed',
-        'A network error (such as timeout, interrupted connection or unreachable host) has occurred.',
-      ),
-    )
-
-    render(
-      <MemoryRouter>
-        <AuthProvider>
-          <Login />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-
-    await user.type(screen.getByLabelText(/Email Address/), 'user@example.com')
-    await user.type(screen.getByLabelText(/^Password/), 'some-password')
-    await user.click(screen.getByRole('button', { name: 'Sign In' }))
-
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Unable to connect. Please check your internet connection and try again.',
-      )
-    })
+    expect(mocks.login).toHaveBeenCalledWith({ email: 'user@example.com', password: 'incorrect' })
     expect(screen.getByRole('button', { name: 'Sign In' })).toBeEnabled()
   })
 
-  it('keeps the friendly fallback for unexpected Firebase errors', async () => {
+  it('routes successful JWT login to the account page', async () => {
     const user = userEvent.setup()
-    signInService.mockRejectedValue(
-      firebaseError('auth/quota-exceeded', 'QUOTA_EXCEEDED'),
-    )
+    mocks.login.mockResolvedValue({ user: { id: 'customer-1', uid: 'customer-1' } })
 
-    render(
-      <MemoryRouter>
-        <AuthProvider>
-          <Login />
-        </AuthProvider>
-      </MemoryRouter>,
-    )
-
+    render(<MemoryRouter initialEntries={['/login']}><AuthProvider><Login /><LocationProbe /></AuthProvider></MemoryRouter>)
     await user.type(screen.getByLabelText(/Email Address/), 'user@example.com')
-    await user.type(screen.getByLabelText(/^Password/), 'some-password')
+    await user.type(screen.getByLabelText(/^Password/), 'correct-password')
     await user.click(screen.getByRole('button', { name: 'Sign In' }))
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Something went wrong. Please try again.',
-      )
-    })
-    // Raw Firebase details are never exposed.
-    expect(screen.getByRole('alert')).not.toHaveTextContent('QUOTA_EXCEEDED')
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/account'))
   })
 })

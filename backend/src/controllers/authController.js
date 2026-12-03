@@ -1,4 +1,29 @@
-export function createAuthController(authService) {
+import { validateRegisterInput } from '../utils/authValidation.js'
+
+export function createAuthController(authService, { emailService } = {}) {
+  const setSessionCookies = (res, accessToken, refreshToken) => {
+    const production = process.env.NODE_ENV === 'production'
+    const cookieOptions = {
+      httpOnly: true,
+      secure: production,
+      sameSite: production ? 'none' : 'lax',
+      path: '/',
+    }
+    res.cookie('accessToken', accessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 })
+    res.cookie('refreshToken', refreshToken, { ...cookieOptions, maxAge: 7 * 24 * 60 * 60 * 1000 })
+  }
+  const clearSessionCookies = (res) => {
+    const production = process.env.NODE_ENV === 'production'
+    const cookieOptions = {
+      httpOnly: true,
+      secure: production,
+      sameSite: production ? 'none' : 'lax',
+      path: '/',
+    }
+    res.clearCookie('accessToken', cookieOptions)
+    res.clearCookie('refreshToken', cookieOptions)
+  }
+
   const safeAuthError = (error, fallbackCode, fallbackMessage) => {
     if (error?.name === 'AuthValidationError') {
       return { code: error.code || fallbackCode, message: error.message }
@@ -6,13 +31,121 @@ export function createAuthController(authService) {
     return { code: fallbackCode, message: fallbackMessage }
   }
 
+  const verificationEmailUnavailable = (res) => res.status(503).json({
+    error: {
+      code: 'EMAIL_DELIVERY_UNAVAILABLE',
+      message: 'Email verification is temporarily unavailable.',
+    },
+  })
+
   return {
     async register(req, res) {
       try {
-        const user = await authService.register(req.body);
-        res.status(201).json({ user });
+        validateRegisterInput(req.body)
+      } catch (error) {
+        if (error?.name !== 'AuthValidationError') throw error
+        return res.status(400).json({
+          error: safeAuthError(error, 'INVALID_AUTH_REQUEST', 'Registration could not be completed.'),
+        })
+      }
+      if (!emailService?.isConfigured()) return verificationEmailUnavailable(res)
+      try {
+        const user = await authService.register(req.body)
+        const token = await authService.createEmailVerificationToken(user.id)
+        if (!token) throw new Error('Unable to create email verification token.')
+        await emailService.sendVerificationEmail(user.email, token)
+        res.status(201).json({
+          user,
+          verificationRequired: true,
+        })
       } catch (e) {
-        res.status(400).json({ error: safeAuthError(e, 'REGISTRATION_FAILED', 'Registration could not be completed.') });
+        if (e?.code === 'EMAIL_ALREADY_EXISTS') {
+          res.status(409).json({
+            error: {
+              code: 'EMAIL_ALREADY_EXISTS',
+              message: 'An account with this email already exists.',
+            },
+          })
+          return
+        }
+        const isValidationError = e?.name === 'AuthValidationError'
+        if (!isValidationError) {
+          console.error('Registration failed', {
+            errorName: e?.name || 'Error',
+            errorCode: e?.code ?? 'UNKNOWN',
+            errorCodeName: e?.codeName,
+          })
+        }
+        if (e?.code === 'EMAIL_DELIVERY_FAILED') {
+          return res.status(503).json({
+            error: {
+              code: 'VERIFICATION_EMAIL_SEND_FAILED',
+              message: 'Your account was created, but the verification email could not be sent. Please request another email.',
+            },
+          })
+        }
+        res.status(isValidationError ? 400 : 500).json({
+          error: safeAuthError(e, 'REGISTRATION_FAILED', 'Registration could not be completed.'),
+        })
+      }
+    },
+    async verifyEmail(req, res) {
+      try {
+        await authService.verifyEmail(req.body?.token)
+        return res.json({ verified: true })
+      } catch (error) {
+        if (error?.code === 'INVALID_OR_EXPIRED_VERIFICATION_TOKEN') {
+          return res.status(400).json({
+            error: {
+              code: 'INVALID_OR_EXPIRED_VERIFICATION_TOKEN',
+              message: 'This verification link is invalid or has expired.',
+            },
+          })
+        }
+        console.error('Email verification failed', {
+          errorName: error?.name || 'Error',
+          errorCode: error?.code ?? 'UNKNOWN',
+          errorCodeName: error?.codeName,
+        })
+        return res.status(500).json({
+          error: {
+            code: 'EMAIL_VERIFICATION_FAILED',
+            message: 'Email verification could not be completed.',
+          },
+        })
+      }
+    },
+    async resendVerification(req, res) {
+      if (!emailService?.isConfigured()) return verificationEmailUnavailable(res)
+      try {
+        const challenge = await authService.createEmailVerificationForEmail(req.body?.email)
+        if (challenge) {
+          try {
+            await emailService.sendVerificationEmail(challenge.email, challenge.token)
+          } catch (error) {
+            if (error?.code !== 'EMAIL_DELIVERY_FAILED') throw error
+            console.error('Verification email resend failed', {
+              errorName: error?.name || 'Error',
+              errorCode: error?.code ?? 'UNKNOWN',
+              errorCodeName: error?.codeName,
+            })
+          }
+        }
+        return res.status(202).json({
+          message: 'If an account exists and needs verification, a link has been sent.',
+        })
+      } catch (error) {
+        console.error('Verification email resend failed', {
+          errorName: error?.name || 'Error',
+          errorCode: error?.code ?? 'UNKNOWN',
+          errorCodeName: error?.codeName,
+        })
+        return res.status(503).json({
+          error: {
+            code: 'VERIFICATION_UNAVAILABLE',
+            message: 'Email verification is temporarily unavailable.',
+          },
+        })
       }
     },
     async login(req, res) {
@@ -20,20 +153,17 @@ export function createAuthController(authService) {
         const { user, accessToken, refreshToken } = await authService.login(
           req.body,
         );
-        res.cookie("accessToken", accessToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          maxAge: 15 * 60 * 1000,
-        });
-        res.cookie("refreshToken", refreshToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === "production",
-          sameSite: "lax",
-          maxAge: 7 * 24 * 60 * 60 * 1000,
-        });
+        setSessionCookies(res, accessToken, refreshToken)
         res.json({ user, accessToken });
       } catch (e) {
+        if (e?.code === 'EMAIL_NOT_VERIFIED') {
+          return res.status(403).json({
+            error: {
+              code: 'EMAIL_NOT_VERIFIED',
+              message: 'Verify your email address before signing in.',
+            },
+          })
+        }
         res.status(401).json({ error: { code: 'INVALID_CREDENTIALS', message: 'Invalid credentials.' } });
       }
     },
@@ -41,23 +171,27 @@ export function createAuthController(authService) {
       try {
         const token = req.cookies?.refreshToken || req.body?.refreshToken;
         const { accessToken, refreshToken } = await authService.refresh(token);
-        if (refreshToken)
-          res.cookie("refreshToken", refreshToken, {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 7 * 24 * 60 * 60 * 1000,
-          });
+        if (refreshToken) {
+          setSessionCookies(res, accessToken, refreshToken)
+        }
         res.json({ accessToken });
       } catch (e) {
+        if (e?.code === 'EMAIL_NOT_VERIFIED') {
+          clearSessionCookies(res)
+          return res.status(403).json({
+            error: {
+              code: 'EMAIL_NOT_VERIFIED',
+              message: 'Verify your email address before signing in.',
+            },
+          })
+        }
         res.status(401).json({ error: { code: 'AUTHENTICATION_FAILED', message: 'Authentication failed.' } });
       }
     },
     async logout(req, res) {
       try {
         await authService.logout(req.user.id, req.cookies?.refreshToken);
-        res.clearCookie("accessToken");
-        res.clearCookie("refreshToken");
+        clearSessionCookies(res)
         res.json({ ok: true });
       } catch (e) {
         console.error('LOGOUT ERROR', e);

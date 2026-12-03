@@ -4,24 +4,24 @@ import CheckoutSummary from './CheckoutSummary'
 import { AuthProvider } from '../../context/AuthProvider'
 import { CurrencyProvider } from '../../context/CurrencyProvider'
 import { products } from '../../data/products'
-import {
-  FLAT_SHIPPING_FEE,
-  FLAT_SHIPPING_CURRENCY,
-} from '../../config/delivery'
 import { formatPrice } from '../../utils/formatters'
 import { getCatalogPrice } from '../../data/catalogConfig'
+import { EMPTY_RATE_TABLE } from '../../utils/currency'
 
 const CURRENCY_STORAGE_KEY = 'jojohub.currency'
 
+// Use the first product from the demo catalog (Gold Pendant Necklace, $89.00)
 const catalogProduct = products[0]
 const catalogPrice = getCatalogPrice(catalogProduct)
 
+// 2 × $89.00 = $178.00
 const cartItems = [
   {
     key: 'line-1',
     productSlug: catalogProduct.slug,
     productName: catalogProduct.name,
     quantity: 2,
+    selectedVariants: { 'Chain Length': '16 in' },
     // Tampered stored price — the summary must
     // price the line from the catalog instead.
     unitPrice: 0.01,
@@ -42,6 +42,11 @@ function renderSummary({
   loadRates,
   shippingFee = null,
   shippingLabel = 'Calculated after delivery address',
+  originalShippingFee = null,
+  freeShippingDiscountKobo = 0,
+  welcomePromotion = null,
+  authoritativeSubtotalKobo = null,
+  promotionPreview = null,
 } = {}) {
   return render(
     <AuthProvider>
@@ -51,6 +56,11 @@ function renderSummary({
           subtotals={subtotals}
           shippingLabel={shippingLabel}
           shippingFee={shippingFee}
+          originalShippingFee={originalShippingFee}
+          freeShippingDiscountKobo={freeShippingDiscountKobo}
+          welcomePromotion={welcomePromotion}
+          authoritativeSubtotalKobo={authoritativeSubtotalKobo}
+          promotionPreview={promotionPreview}
         />
       </CurrencyProvider>
     </AuthProvider>,
@@ -58,22 +68,35 @@ function renderSummary({
 }
 
 describe('CheckoutSummary currency handling', () => {
-  it('prices line items from the trusted catalog', () => {
+  it('prices line items from the trusted catalog, not the stored cart', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
+    // With development fallback rates, prices are converted to NGN
     const { container } = renderSummary()
-    expect(
-      container.querySelector('.checkout-summary-item-meta')
-        .textContent,
-    ).toBe(
-      `2 × ${formatPrice(catalogPrice.amount, catalogPrice.currency)}`,
+    await waitFor(() =>
+      expect(container.querySelector('.checkout-summary-item-total').textContent).toMatch(/NGN/),
     )
+    // The line item uses the catalog price ($89.00), not the tampered stored price ($0.01)
+    // With development fallback rates (1 USD = 1600 NGN), line total = 89 * 2 * 1600 = 284,800 NGN
     expect(
       container.querySelector('.checkout-summary-item-total')
         .textContent,
-    ).toBe(formatPrice(catalogPrice.amount * 2, catalogPrice.currency))
+    ).not.toContain('0.02') // Not the tampered price
+    expect(
+      container.querySelector('.checkout-summary-item-total')
+        .textContent,
+    ).toContain('284,800') // 89 * 2 * 1600 = 284,800 NGN
   })
 
-  it('keeps the subtotal in its source currency when rates are unavailable', () => {
-    const { container } = renderSummary()
+  it('keeps the subtotal in its source currency when rates are unavailable', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
+    const { container } = renderSummary({
+      loadRates: async () => ({ ...EMPTY_RATE_TABLE }),
+    })
+    await waitFor(() =>
+      expect(container.querySelector('.currency-notice').textContent).toBe(
+        'Prices are shown in USD because verified exchange rates to NGN are not yet available.',
+      ),
+    )
     expect(
       container.querySelector(
         '.checkout-summary-rows .checkout-summary-value',
@@ -94,16 +117,21 @@ describe('CheckoutSummary currency handling', () => {
     ).toBe('Calculated after delivery address')
   })
 
-  it('shows the flat NGN fee once the address is provided', () => {
+  it('shows the estimated NGN shipping fee once the address is provided', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
+    // Shipping fee is now in kobo (minor units)
+    const shippingFeeKobo = 500000 // ₦5,000
     const { container } = renderSummary({
-      shippingFee: FLAT_SHIPPING_FEE,
+      loadRates: async () => ({ ...EMPTY_RATE_TABLE }),
+      shippingFee: shippingFeeKobo,
     })
+    await waitFor(() =>
+      expect(container.querySelector('.checkout-summary-total-value').textContent).toBe('Unavailable'),
+    )
     expect(
       container.querySelector('.checkout-summary-shipping')
         .textContent,
-    ).toBe(
-      `${formatPrice(FLAT_SHIPPING_FEE, FLAT_SHIPPING_CURRENCY)} (flat rate)`,
-    )
+    ).toBe(formatPrice(shippingFeeKobo / 100, 'NGN'))
     // The fee cannot be summed with the USD subtotal
     // without verified rates, so no total is shown.
     expect(
@@ -118,15 +146,17 @@ describe('CheckoutSummary currency handling', () => {
   })
 
   it('converts prices and computes a single total when verified rates exist', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
+    const shippingFeeKobo = 500000 // ₦5,000
     const { container } = renderSummary({
       loadRates: async () => freshRates,
-      shippingFee: FLAT_SHIPPING_FEE,
+      shippingFee: shippingFeeKobo,
     })
 
     // The rate table loads asynchronously.
     await waitForConversion(container)
 
-    // Subtotal: 99.98 USD × 1500 NGN per USD.
+    // Subtotal: 178.00 USD × 1500 NGN per USD.
     expect(
       container.querySelector(
         '.checkout-summary-rows .checkout-summary-value',
@@ -137,10 +167,10 @@ describe('CheckoutSummary currency handling', () => {
     expect(
       container.querySelector('.checkout-summary-shipping')
         .textContent,
-    ).toBe(`${formatPrice(FLAT_SHIPPING_FEE, 'NGN')} (flat rate)`)
+    ).toBe(formatPrice(shippingFeeKobo / 100, 'NGN'))
 
     // Total: converted subtotal + shipping fee.
-    const expectedTotal = catalogPrice.amount * 2 * 1500 + FLAT_SHIPPING_FEE
+    const expectedTotal = catalogPrice.amount * 2 * 1500 + shippingFeeKobo / 100
     expect(
       container.querySelector('.checkout-summary-total-value')
         .textContent,
@@ -152,31 +182,57 @@ describe('CheckoutSummary currency handling', () => {
 
   it('converts the NGN shipping fee into a foreign display currency', async () => {
     window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'USD')
+    const shippingFeeKobo = 500000 // ₦5,000
     const { container } = renderSummary({
       loadRates: async () => freshRates,
-      shippingFee: FLAT_SHIPPING_FEE,
+      shippingFee: shippingFeeKobo,
     })
 
     await waitForConversion(container)
 
-    // Subtotal is already USD: no conversion needed.
+    // Subtotal is already USD: no conversion needed (178.00 USD).
     expect(
       container.querySelector(
         '.checkout-summary-rows .checkout-summary-value',
       ).textContent,
     ).toBe(formatPrice(catalogPrice.amount * 2, catalogPrice.currency))
 
-    // Shipping: 5000 NGN / 1500 NGN per USD = $3.33.
+    // Shipping: 5000 NGN / 1500 NGN per USD = $3.33...
     expect(
       container.querySelector('.checkout-summary-shipping')
         .textContent,
-    ).toBe(`${formatPrice(5000 / 1500, 'USD')} (flat rate)`)
+    ).toBe(formatPrice(5000 / 1500, 'USD'))
 
-    // Total: 99.98 + 3.33… rounded at the boundary = $103.31.
+    // Total: 178.00 + 3.33... rounded at the boundary = $181.33.
     expect(
       container.querySelector('.checkout-summary-total-value')
         .textContent,
-    ).toBe(formatPrice(103.31, 'USD'))
+    ).toBe(formatPrice(181.33, 'USD'))
+  })
+
+  it('reconciles authoritative subtotal, welcome discount, flat shipping, and final total', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
+    const { container } = renderSummary({
+      loadRates: async () => ({ ...EMPTY_RATE_TABLE }),
+      shippingFee: 500000,
+      originalShippingFee: 500000,
+      freeShippingDiscountKobo: 0,
+      welcomePromotion: {
+        id: 'WELCOME10',
+        discountKobo: 2000000,
+      },
+      authoritativeSubtotalKobo: 20000000,
+    })
+
+    await waitFor(() =>
+      expect(container.querySelector('.checkout-summary-total-value').textContent).toBe(
+        formatPrice(185000, 'NGN'),
+      ),
+    )
+    expect(container.textContent).toContain('Welcome discount (10%)')
+    expect(container.querySelector('.checkout-summary-shipping').textContent).toBe(
+      formatPrice(5000, 'NGN'),
+    )
   })
 })
 

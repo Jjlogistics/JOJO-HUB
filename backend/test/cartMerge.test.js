@@ -92,7 +92,7 @@ function serviceFor(options = {}) {
   return { ...repos, service: new CartService(null, { cartRepository: repos.repo, productRepository: repos.productRepository }) }
 }
 
-const identity = { uid: 'uid-owner' }
+const identity = { id: 'uid-owner', uid: 'uid-owner' }
 const merge = (service, key, items = [{ productId: 'prod1', quantity: 2 }]) =>
   service.mergeCart(identity, key, { items })
 
@@ -368,12 +368,12 @@ test('request line and quantity limits are enforced', async () => {
   await assert.rejects(() => service.mergeCart(identity, 'too-large', { items: [{ productId: 'prod1', quantity: 100 }] }), (error) => error.status === 400)
 })
 
-test('merge route requires Firebase-authenticated identity and returns its response envelope', async () => {
+test('merge route requires an authenticated identity and returns its response envelope', async () => {
   const { service } = serviceFor()
   const app = express()
   app.use(express.json())
   app.use('/api/cart', createCartRoutes(null, {
-    authenticate: (req, _res, next) => { req.firebaseIdentity = identity; next() },
+    authenticate: (req, _res, next) => { req.user = identity; next() },
     service,
   }))
   const server = await new Promise((resolve) => {

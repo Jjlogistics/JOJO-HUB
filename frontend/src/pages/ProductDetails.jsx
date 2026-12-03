@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { PackageSearch } from 'lucide-react'
 import SEO from '../components/seo/SEO'
 import Breadcrumbs from '../components/seo/Breadcrumbs'
@@ -13,24 +13,38 @@ import ProductDelivery from '../components/product/ProductDelivery'
 import ProductDescription from '../components/product/ProductDescription'
 import ProductReviews from '../components/product/ProductReviews'
 import RelatedProducts from '../components/product/RelatedProducts'
-import { getProductBySlug, products } from '../data/products'
+import { retryCatalogLoad, useCatalogSnapshot } from '../data/products'
+import { categories as staticCategories } from '../data/categories'
+import { getMongoProduct } from '../services/mongoCatalogService'
 import {
   getCatalogAvailability,
   getCatalogPrice,
+  catalogConfig,
 } from '../data/catalogConfig'
 import { getSpecialDeliveryOptionBySlug } from '../data/specialDelivery'
-import { getCategoryBySlug } from '../data/categories'
 import { countWords } from '../utils/formatters'
 import { getPageMetadata } from '../config/site'
 import { useCart, useWishlist } from '../hooks/useAppState'
+import { useTranslation } from 'react-i18next'
 
-function validateProduct(product, state) {
+function validateProduct(product, state, t) {
   const errors = {}
 
   const variants = product.variants || []
   variants.forEach((variant) => {
     if (variant.required !== false && !state.selectedVariants[variant.name]) {
-      errors[`variant:${variant.name}`] = `Please select a ${variant.name}.`
+      errors[`variant:${variant.name}`] = t('product.variantRequired', { name: variant.name })
+      return
+    }
+    const selected = state.selectedVariants[variant.name]
+    if (selected !== undefined) {
+      const option = (variant.options || []).find((entry) =>
+        typeof entry === 'string'
+          ? entry === selected
+          : entry.id === selected || entry.value === selected || entry.label === selected)
+      if (option && typeof option === 'object' && option.available === false) {
+        errors[`variant:${variant.name}`] = 'Selected option is unavailable'
+      }
     }
   })
 
@@ -41,10 +55,10 @@ function validateProduct(product, state) {
       const errorKey = `personalization:${field.id}`
       if (field.type === 'image' || field.type === 'document') {
         if (!state.personalizationFiles[field.id]) {
-          errors[errorKey] = `${field.label} is required.`
+          errors[errorKey] = t('product.personalizationRequired', { label: field.label })
         }
       } else if (!String(state.personalizationValues[field.id] || '').trim()) {
-        errors[errorKey] = `${field.label} is required.`
+        errors[errorKey] = t('product.personalizationRequired', { label: field.label })
       }
     })
   }
@@ -53,19 +67,21 @@ function validateProduct(product, state) {
     state.deliveryOption?.senderNameRequired &&
     !state.senderName.trim()
   ) {
-    errors['sender-name'] = 'Sender name is required for this gift.'
+    errors['sender-name'] = t('product.senderNameRequired')
   }
 
   if (state.deliveryOption?.noteOptional && state.giftNote.trim()) {
     const maxWords = state.deliveryOption.noteMaxWords || 30
     const words = countWords(state.giftNote)
     if (words > maxWords) {
-      errors['gift-note'] = `Gift note must be ${maxWords} words or fewer (currently ${words}).`
+      errors['gift-note'] = t('product.giftNoteTooLong', { max: maxWords, count: words })
     }
   }
 
   if (state.quantity < 1) {
-    errors['quantity'] = 'Quantity must be at least 1.'
+    errors['quantity'] = t('product.quantityTooLow')
+  } else if (state.quantity > 99) {
+    errors['quantity'] = t('product.quantityTooHigh')
   }
 
   return errors
@@ -73,7 +89,23 @@ function validateProduct(product, state) {
 
 export default function ProductDetails() {
   const { slug } = useParams()
-  const product = getProductBySlug(slug)
+  const catalog = useCatalogSnapshot()
+  const products = catalog.products
+  const [detailRetry, setDetailRetry] = useState(0)
+  const [fetchedDetail, setFetchedDetail] = useState({ slug: null, status: 'idle', message: '', product: null })
+  const shouldFetchDetail = catalog.source === 'mongo-api' && catalog.status === 'ready'
+  const detailLoadState = !shouldFetchDetail
+    ? { status: 'idle', message: '' }
+    : fetchedDetail.slug === slug
+      ? { status: fetchedDetail.status, message: fetchedDetail.message }
+      : { status: 'loading', message: 'Loading product details…' }
+  const canReadMongoCatalog = catalog.source !== 'mongo-api' || catalog.status === 'ready'
+  const detailProduct = shouldFetchDetail && fetchedDetail.slug === slug && fetchedDetail.status === 'ready'
+    ? fetchedDetail.product
+    : null
+  const product = canReadMongoCatalog && detailProduct
+    ? detailProduct
+    : products.find((entry) => entry.slug === slug)
   const [selectedVariants, setSelectedVariants] = useState({})
   const [personalizationValues, setPersonalizationValues] = useState({})
   const [personalizationFiles, setPersonalizationFiles] = useState({})
@@ -82,12 +114,40 @@ export default function ProductDetails() {
   const [quantity, setQuantity] = useState(1)
   const [validationErrors, setValidationErrors] = useState({})
   const [feedback, setFeedback] = useState(null)
+  const buyNowInProgressRef = useRef(false)
+  const [purchaseBusy, setPurchaseBusy] = useState(false)
   const [prevSlug, setPrevSlug] = useState(slug)
   const { addToCart } = useCart()
   const { isWishlisted, toggleWishlist } = useWishlist()
+  const { t } = useTranslation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!shouldFetchDetail) return undefined
+    let active = true
+    getMongoProduct(slug).then((loadedProduct) => {
+      if (!active) return
+      setFetchedDetail({ slug, status: 'ready', message: '', product: loadedProduct })
+    }).catch((error) => {
+      if (!active) return
+      const notFound = error?.code === 'PRODUCT_NOT_FOUND'
+      setFetchedDetail({
+        slug,
+        status: notFound ? 'not-found' : 'error',
+        message: notFound ? 'This product is no longer available.' : 'Product details could not be loaded.',
+        product: null,
+      })
+    })
+    return () => { active = false }
+  }, [shouldFetchDetail, slug, detailRetry])
   const productPrice = getCatalogPrice(product, selectedVariants)
   const productAvailability = getCatalogAvailability(product)
   const canAddToCart = Boolean(productPrice) && productAvailability?.status !== 'out-of-stock'
+  const canBuyNow = Boolean(
+    canAddToCart &&
+    !productPrice?.isSample &&
+    productAvailability?.status === 'in-stock' &&
+    catalogConfig.allowsOrderSubmission,
+  )
 
   if (slug !== prevSlug) {
     setPrevSlug(slug)
@@ -111,21 +171,52 @@ export default function ProductDetails() {
     return products
       .filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id)
       .slice(0, 4)
-  }, [product])
+  }, [product, products])
 
   const images = useMemo(() => {
     if (!product) return []
-    if (product.images && product.images.length > 0) return product.images
+    if (product.images && product.images.length > 0) {
+      return product.images.map((image) => typeof image === 'string'
+        ? { src: image, alt: `${product.name} product image` }
+        : { src: image.src || image.url, alt: image.alt || image.altText || `${product.name} product image` })
+    }
     if (product.image) return [product.image]
     return []
   }, [product])
 
   if (!product) {
+    if (detailLoadState.status === 'loading') {
+      return <div className="product-details-page"><div className="container"><p role="status">{detailLoadState.message}</p></div></div>
+    }
+    if (detailLoadState.status === 'error') {
+      return <div className="product-details-page"><div className="container"><p role="alert">{detailLoadState.message}</p><button type="button" className="btn btn-secondary" onClick={() => setDetailRetry((retry) => retry + 1)}>Retry</button></div></div>
+    }
+    if (catalog.status === 'error') {
+      return (
+        <div className="product-details-page">
+          <SEO title={t('product.productNotFoundTitle')} noindex />
+          <div className="container">
+            <div className="product-not-found" role="alert">
+              <h1>{t('product.productNotFoundHeading')}</h1>
+              <p>{catalog.message}</p>
+              <button type="button" className="btn btn-secondary" onClick={retryCatalogLoad}>Retry</button>
+              <Link to="/shop" className="btn btn-primary">{t('product.backToShop')}</Link>
+            </div>
+          </div>
+        </div>
+      )
+    }
+    if (catalog.status === 'loading') {
+      return <div className="product-details-page"><div className="container"><p role="status">{catalog.message || 'Loading product…'}</p></div></div>
+    }
+    if (catalog.status === 'auth-required') {
+      return <div className="product-details-page"><div className="container"><p role="status">{catalog.message}</p><Link to="/login" className="btn btn-primary">Sign in</Link></div></div>
+    }
     return (
-      <main className="product-details-page">
+      <div className="product-details-page">
         <SEO
-          title="Product Not Found | JOJO HUB"
-          description="The product you are looking for could not be found."
+          title={t('product.productNotFoundTitle')}
+          description={t('product.productNotFoundDescription')}
           noindex
         />
         <div className="container">
@@ -133,24 +224,28 @@ export default function ProductDetails() {
             <div className="product-not-found-icon" aria-hidden="true">
               <PackageSearch size={40} />
             </div>
-            <h1 className="product-not-found-title">Product not found</h1>
+            <h1 className="product-not-found-title">
+              {t('product.productNotFoundHeading')}
+            </h1>
             <p className="product-not-found-description">
-              We could not find the product you are looking for. It may have been
-              removed or the link may be incorrect.
+              {t('product.productNotFoundText')}
             </p>
             <Link to="/shop" className="btn btn-primary">
-              Back to Shop
+              {t('product.backToShop')}
             </Link>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
-  const category = getCategoryBySlug(product.categorySlug)
+  const category = (catalog.source === 'mongo-api'
+    ? catalog.categories
+    : staticCategories
+  ).find((entry) => entry.slug === product.categorySlug)
   const breadcrumbItems = [
-    { label: 'Home', path: '/' },
-    { label: 'Shop', path: '/shop' },
+    { label: t('navigation.home'), path: '/' },
+    { label: t('navigation.shop'), path: '/shop' },
   ]
   if (category) {
     breadcrumbItems.push({
@@ -251,13 +346,13 @@ export default function ProductDetails() {
     return payload
   }
 
-  function handleAddToCart() {
+  function validatePurchase() {
     if (!productPrice) {
       setFeedback({
         type: 'error',
-        message: 'A confirmed price is not available for this product.',
+        message: t('product.priceNotAvailable'),
       })
-      return
+      return false
     }
 
     const validationState = {
@@ -270,39 +365,78 @@ export default function ProductDetails() {
       deliveryOption,
     }
 
-    const errors = validateProduct(product, validationState)
+    const errors = validateProduct(product, validationState, t)
 
     if (Object.keys(errors).length > 0) {
       setValidationErrors(errors)
       setFeedback({
         type: 'error',
-        message: 'Please review the highlighted fields before adding to cart.',
+        message: t('product.reviewHighlightedFields'),
       })
-      return
+      return false
     }
 
-    const cartItem = {
+    setValidationErrors({})
+    return true
+  }
+
+  function buildCartItem() {
+    return {
       productId: product.id,
       productSlug: product.slug,
       productName: product.name,
+      image: product.image || (product.images?.[0]?.src ?? product.images?.[0] ?? null),
+      quantity,
       selectedVariants: { ...selectedVariants },
       personalization: buildPersonalizationPayload(),
-      quantity,
-      unitPrice: productPrice.amount,
-      currency: productPrice.currency,
-      image: product.image,
     }
+  }
 
-    addToCart(cartItem)
-    setValidationErrors({})
-    setFeedback({
-      type: 'success',
-      message: `${product.name} added to cart.`,
-    })
+  async function handleAddToCart() {
+    if (purchaseBusy) return
+    if (!validatePurchase()) return
+    setPurchaseBusy(true)
+    try {
+      const result = await addToCart(buildCartItem())
+      if (result?.ok === false) {
+        setFeedback({ type: 'error', message: result.message || t('product.priceNotAvailable') })
+        return
+      }
+      setFeedback({
+        type: 'success',
+        message: t('product.addedToCart', { name: product.name }),
+      })
+    } finally {
+      setPurchaseBusy(false)
+    }
+  }
+
+  async function handleBuyNow() {
+    if (buyNowInProgressRef.current) return
+    if (!canBuyNow) {
+      setFeedback({
+        type: 'error',
+        message: t('product.buyNowUnavailableDetails'),
+      })
+      return
+    }
+    if (!validatePurchase()) return
+
+    buyNowInProgressRef.current = true
+    try {
+      const result = await addToCart(buildCartItem())
+      if (result?.ok === false) {
+        setFeedback({ type: 'error', message: result.message || t('product.priceNotAvailable') })
+        return
+      }
+      navigate('/checkout')
+    } finally {
+      buyNowInProgressRef.current = false
+    }
   }
 
   return (
-    <main className="product-details-page">
+    <div className="product-details-page">
       <SEO
         title={metadata.title}
         description={metadata.description}
@@ -352,11 +486,13 @@ export default function ProductDetails() {
                 quantity={quantity}
                 onQuantityChange={handleQuantityChange}
                 onAddToCart={handleAddToCart}
+                onBuyNow={handleBuyNow}
                 isWishlisted={isWishlisted(product.id)}
                 onWishlistToggle={handleWishlistToggle}
                 feedback={feedback}
-                canAddToCart={canAddToCart}
-                addToCartLabel={productAvailability?.status === 'out-of-stock' ? 'Out of Stock' : undefined}
+                canAddToCart={canAddToCart && !purchaseBusy}
+                addToCartLabel={purchaseBusy ? 'Adding…' : (productAvailability?.status === 'out-of-stock' ? t('product.outOfStock') : undefined)}
+                canBuyNow={canBuyNow && !purchaseBusy}
               />
               <ProductDelivery deliveryOption={deliveryOption} />
             </div>
@@ -367,6 +503,6 @@ export default function ProductDetails() {
         <ProductReviews product={product} />
         <RelatedProducts products={relatedProducts} />
       </div>
-    </main>
+    </div>
   )
 }

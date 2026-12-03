@@ -1,8 +1,10 @@
 import { ChevronLeft, ChevronRight, ImageOff, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import ProductImage from '../common/ProductImage'
+import { useTranslation } from 'react-i18next'
 
 export default function ProductGallery({ product, images }) {
+  const { t } = useTranslation()
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [isLightboxOpen, setIsLightboxOpen] = useState(false)
   const lightboxRef = useRef(null)
@@ -42,6 +44,20 @@ export default function ProductGallery({ product, images }) {
         goToPrevious()
       } else if (event.key === 'ArrowRight') {
         goToNext()
+      } else if (event.key === 'Tab') {
+        const focusable = lightboxElement.querySelectorAll(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        )
+        if (!focusable.length) return
+        const first = focusable[0]
+        const last = focusable[focusable.length - 1]
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault()
+          last.focus()
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault()
+          first.focus()
+        }
       }
     }
 
@@ -84,7 +100,10 @@ export default function ProductGallery({ product, images }) {
           type="button"
           className="product-gallery-viewer"
           onClick={openLightbox}
-          aria-label={`View larger image of ${product.name}: ${currentImage.alt}`}
+          aria-label={t('product.viewLargerImage', {
+            name: product.name,
+            alt: currentImage.alt,
+          })}
         >
           <ProductImage
             src={currentImage.src}
@@ -98,7 +117,7 @@ export default function ProductGallery({ product, images }) {
               type="button"
               className="product-gallery-nav product-gallery-nav--prev"
               onClick={goToPrevious}
-              aria-label="Previous image"
+              aria-label={t('product.previousImage')}
             >
               <ChevronLeft size={20} aria-hidden="true" />
             </button>
@@ -106,7 +125,7 @@ export default function ProductGallery({ product, images }) {
               type="button"
               className="product-gallery-nav product-gallery-nav--next"
               onClick={goToNext}
-              aria-label="Next image"
+              aria-label={t('product.nextImage')}
             >
               <ChevronRight size={20} aria-hidden="true" />
             </button>
@@ -120,7 +139,7 @@ export default function ProductGallery({ product, images }) {
         <div
           className="product-gallery-thumbnails"
           role="group"
-          aria-label="Product image thumbnails"
+          aria-label={t('product.productThumbnails')}
         >
           {images.map((image, index) => (
             <button
@@ -129,7 +148,7 @@ export default function ProductGallery({ product, images }) {
               className="product-gallery-thumbnail"
               onClick={() => setSelectedIndex(index)}
               aria-pressed={index === selectedIndex}
-              aria-label={`View image ${index + 1}: ${image.alt}`}
+              aria-label={t('product.viewImage', { index: index + 1, alt: image.alt })}
             >
               <ProductImage src={image.src} alt={image.alt} loading="lazy" />
             </button>
@@ -145,12 +164,15 @@ export default function ProductGallery({ product, images }) {
             }
           }}
         >
-          <div className="product-lightbox" ref={lightboxRef} role="dialog" aria-modal="true" aria-label={`Enlarged image of ${product.name}`}>
+          <div className="product-lightbox" ref={lightboxRef} role="dialog" aria-modal="true" aria-label={t('product.viewLargerImage', {
+            name: product.name,
+            alt: currentImage.alt,
+          })}>
             <button
               type="button"
               className="icon-button product-lightbox-close"
               onClick={closeLightbox}
-              aria-label="Close image viewer"
+              aria-label={t('product.closeImageViewer')}
             >
               <X size={20} aria-hidden="true" />
             </button>
@@ -160,7 +182,7 @@ export default function ProductGallery({ product, images }) {
                   type="button"
                   className="product-gallery-nav product-lightbox-nav--prev"
                   onClick={goToPrevious}
-                  aria-label="Previous image"
+                  aria-label={t('product.previousImage')}
                 >
                   <ChevronLeft size={20} aria-hidden="true" />
                 </button>
@@ -177,7 +199,7 @@ export default function ProductGallery({ product, images }) {
                   type="button"
                   className="product-gallery-nav product-lightbox-nav--next"
                   onClick={goToNext}
-                  aria-label="Next image"
+                  aria-label={t('product.nextImage')}
                 >
                   <ChevronRight size={20} aria-hidden="true" />
                 </button>

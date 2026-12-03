@@ -1,42 +1,5 @@
 import { Search, ShoppingBag, Sparkles, CreditCard, PackageCheck } from 'lucide-react'
-
-const steps = [
-  {
-    id: 'discover',
-    number: 1,
-    icon: Search,
-    title: 'Discover',
-    description: 'Browse categories, explore collections and find products that catch your eye.',
-  },
-  {
-    id: 'choose',
-    number: 2,
-    icon: ShoppingBag,
-    title: 'Choose',
-    description: 'Review product details, available options and pricing before adding an item to your cart.',
-  },
-  {
-    id: 'customize',
-    number: 3,
-    icon: Sparkles,
-    title: 'Customize',
-    description: 'For supported products, add your photo, name, message or other required details.',
-  },
-  {
-    id: 'checkout',
-    number: 4,
-    icon: CreditCard,
-    title: 'Checkout',
-    description: 'Sign in or create an account, provide your delivery details and choose an available payment method.',
-  },
-  {
-    id: 'receive',
-    number: 5,
-    icon: PackageCheck,
-    title: 'Receive',
-    description: 'Your order is prepared and delivered according to the product, destination and selected delivery option.',
-  },
-]
+import { useTranslation } from 'react-i18next'
 
 function HowItWorksStep({ step, isLast }) {
   const Icon = step.icon
@@ -66,16 +29,24 @@ function HowItWorksStep({ step, isLast }) {
 }
 
 export default function HowItWorks() {
+  const { t } = useTranslation()
+  const steps = [
+    { id: 'discover', number: 1, icon: Search, title: t('home.discover'), description: t('home.discoverText') },
+    { id: 'choose', number: 2, icon: ShoppingBag, title: t('home.choose'), description: t('home.chooseText') },
+    { id: 'customize', number: 3, icon: Sparkles, title: t('home.customize'), description: t('home.customizeText') },
+    { id: 'checkout', number: 4, icon: CreditCard, title: t('home.checkout'), description: t('home.checkoutText') },
+    { id: 'receive', number: 5, icon: PackageCheck, title: t('home.receive'), description: t('home.receiveText') },
+  ]
   return (
     <section className="how-it-works" aria-labelledby="how-it-works-heading">
       <div className="container">
         <header className="how-it-works-header">
-          <span className="how-it-works-eyebrow">HOW IT WORKS</span>
+          <span className="how-it-works-eyebrow">{t('home.howEyebrow')}</span>
           <h2 id="how-it-works-heading" className="how-it-works-heading">
-            Shopping Made Simple
+            {t('home.howTitle')}
           </h2>
           <p className="how-it-works-supporting">
-            Find something you love, personalize it when available, and complete your order in a few simple steps.
+            {t('home.howText')}
           </p>
         </header>
         <ol className="how-it-works-steps" role="list">

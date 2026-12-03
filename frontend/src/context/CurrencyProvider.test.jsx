@@ -6,23 +6,25 @@ import { AuthProvider } from './AuthProvider'
 import { AppProvider } from './AppProvider'
 import { useCurrency } from '../hooks/useCurrency'
 import { useApp } from '../hooks/useAppState'
+import { EMPTY_RATE_TABLE } from '../utils/currency'
 
 const CURRENCY_STORAGE_KEY = 'jojohub.currency'
 
 const authState = vi.hoisted(() => ({ user: null }))
 
-vi.mock('../services/authService', () => ({
-  subscribeToAuthState: (onStateChanged) => {
-    onStateChanged(authState.user)
-    return () => {}
+vi.mock('../services/newAuthService', () => ({
+  newAuthService: {
+    me: () => Promise.resolve({ user: authState.user }),
+    register: vi.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
   },
-  signIn: vi.fn(),
-  signUp: vi.fn(),
-  signInWithGoogle: vi.fn(),
-  signOut: vi.fn(),
-  sendPasswordReset: vi.fn(),
-  sendVerification: vi.fn(),
-  refreshCurrentUser: vi.fn(),
+}))
+
+vi.mock('../services/adminService', () => ({
+  getAdminMe: () => Promise.resolve({ admin: null }),
+  adminLogin: vi.fn(),
+  adminLogout: vi.fn(),
 }))
 
 const profileState = vi.hoisted(() => ({
@@ -83,9 +85,9 @@ beforeEach(() => {
 })
 
 describe('CurrencyProvider preference handling', () => {
-  it('defaults to the NGN base currency', () => {
+  it('defaults to USD for new customer sessions', () => {
     renderProvider({ children: <CurrencyProbe /> })
-    expect(screen.getByTestId('currency')).toHaveTextContent('NGN')
+    expect(screen.getByTestId('currency')).toHaveTextContent('USD')
   })
 
   it('restores the stored guest preference', () => {
@@ -94,10 +96,10 @@ describe('CurrencyProvider preference handling', () => {
     expect(screen.getByTestId('currency')).toHaveTextContent('EUR')
   })
 
-  it('falls back to NGN for an invalid stored preference', () => {
+  it('falls back to USD for an invalid stored preference', () => {
     window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'GBP')
     renderProvider({ children: <CurrencyProbe /> })
-    expect(screen.getByTestId('currency')).toHaveTextContent('NGN')
+    expect(screen.getByTestId('currency')).toHaveTextContent('USD')
   })
 
   it('switches the display currency and persists it for guests', async () => {
@@ -130,7 +132,7 @@ describe('CurrencyProvider preference handling', () => {
 
     await user.click(screen.getByRole('button', { name: 'Set GBP' }))
 
-    expect(screen.getByTestId('currency')).toHaveTextContent('NGN')
+    expect(screen.getByTestId('currency')).toHaveTextContent('USD')
     expect(window.localStorage.getItem(CURRENCY_STORAGE_KEY)).toBeNull()
   })
 
@@ -170,14 +172,22 @@ describe('CurrencyProvider preference handling', () => {
 })
 
 describe('CurrencyProvider conversion handling', () => {
-  it('keeps prices in their source currency until rates are configured', () => {
-    renderProvider({ children: <CurrencyProbe /> })
+  it('shows unavailable when no rates available after loading', async () => {
+    // With USD default display, USD source amounts remain displayable without conversion.
+    renderProvider({
+      loadRates: async () => ({ ...EMPTY_RATE_TABLE }),
+      children: <CurrencyProbe />,
+    })
+    await waitFor(() =>
+      expect(screen.getByTestId('rate-status')).toHaveTextContent('unavailable'),
+    )
+    expect(screen.getByTestId('currency')).toHaveTextContent('USD')
     expect(screen.getByTestId('price-text')).toHaveTextContent('$49.99')
-    expect(screen.getByTestId('price-converted')).toHaveTextContent('false')
-    expect(screen.getByTestId('rate-status')).toHaveTextContent('unavailable')
+    expect(screen.getByTestId('price-converted')).toHaveTextContent('true')
   })
 
   it('converts through the NGN pivot once verified rates load', async () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
     renderProvider({
       loadRates: async () => freshRates,
       children: <CurrencyProbe />,
@@ -190,6 +200,16 @@ describe('CurrencyProvider conversion handling', () => {
         /^(₦|NGN\s?)74,985\.00$/,
       ),
     )
+    expect(screen.getByTestId('price-converted')).toHaveTextContent('true')
+    expect(screen.getByTestId('rate-status')).toHaveTextContent('available')
+  })
+
+  it('uses development fallback rates in test environment', () => {
+    window.localStorage.setItem(CURRENCY_STORAGE_KEY, 'NGN')
+    // In test environment (VITE_CATALOG_MODE=development), fallback rates are provided
+    renderProvider({ children: <CurrencyProbe /> })
+    // Should convert using fallback rates: 49.99 USD × 1600 = 79,984 NGN
+    expect(screen.getByTestId('price-text')).toHaveTextContent(/79,984/)
     expect(screen.getByTestId('price-converted')).toHaveTextContent('true')
     expect(screen.getByTestId('rate-status')).toHaveTextContent('available')
   })

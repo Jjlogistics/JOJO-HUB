@@ -9,26 +9,38 @@ import {
   hasUnavailableCartPrices,
   resolveCartLinePrice,
 } from '../../utils/cartPricing'
-import { FLAT_SHIPPING_CURRENCY } from '../../config/delivery'
 import { useCurrency } from '../../hooks/useCurrency'
+import { useTranslation } from 'react-i18next'
 
 export default function CheckoutSummary({
   cartItems,
   subtotals,
   shippingLabel,
   shippingFee = null,
+  originalShippingFee = null,
+  freeShippingDiscountKobo = 0,
+  welcomePromotion = null,
+  authoritativeSubtotalKobo = null,
+  promotionPreview = null,
+  landedCostBreakdown = null,
 }) {
+  const { t } = useTranslation()
   const { formatPrice, convert, currency } = useCurrency()
   const hasShippingFee = shippingFee !== null
   const subtotalEntries = Object.entries(subtotals || {})
+
+  // Shipping is always calculated in NGN (kobo) by the backend
+  const SHIPPING_CURRENCY = 'NGN'
 
   // One notice per source currency in the order:
   // line items and the shipping fee can originate
   // in different currencies.
   const sourceCurrencies = [
     ...new Set([
-      ...subtotalEntries.map(([sourceCurrency]) => sourceCurrency),
-      ...(hasShippingFee ? [FLAT_SHIPPING_CURRENCY] : []),
+      ...(authoritativeSubtotalKobo !== null
+        ? [SHIPPING_CURRENCY]
+        : subtotalEntries.map(([sourceCurrency]) => sourceCurrency)),
+      ...(hasShippingFee ? [SHIPPING_CURRENCY] : []),
     ]),
   ]
 
@@ -36,17 +48,31 @@ export default function CheckoutSummary({
   // amount converts to the display currency with a
   // verified rate. Otherwise the total stays
   // unavailable instead of mixing currencies.
-  const total = hasUnavailableCartPrices(cartItems) ? null : calculateOrderTotal(
+  const cartTotal = hasUnavailableCartPrices(cartItems) ? null : calculateOrderTotal(
     subtotals,
-    hasShippingFee ? shippingFee : null,
-    FLAT_SHIPPING_CURRENCY,
+    hasShippingFee ? shippingFee / 100 : null,
+    SHIPPING_CURRENCY,
     convert,
   )
+  const dutiesTotalKobo = landedCostBreakdown?.status === 'verified' ? (landedCostBreakdown.totalKobo || 0) : 0
+  const total = authoritativeSubtotalKobo !== null && hasShippingFee
+    ? formatPrice(
+        (
+          authoritativeSubtotalKobo -
+          (welcomePromotion?.discountKobo || 0) +
+          shippingFee +
+          dutiesTotalKobo
+        ) / 100,
+        SHIPPING_CURRENCY,
+      ).text
+    : cartTotal === null
+      ? null
+      : formatPrice(cartTotal + (dutiesTotalKobo / 100), currency).text
 
   return (
     <aside className="checkout-summary" aria-labelledby="checkout-summary-heading">
       <h2 id="checkout-summary-heading" className="checkout-summary-title">
-        Order Summary
+        {t('checkout.orderSummary')}
       </h2>
 
       <ul className="checkout-summary-items">
@@ -57,10 +83,10 @@ export default function CheckoutSummary({
           const { price: unitPrice, currency: lineCurrency } =
             resolveCartLinePrice(item)
           const unitPriceDisplay = unitPrice === null
-            ? { text: 'Price unavailable' }
+            ? { text: t('cart.priceUnavailable') }
             : formatPrice(unitPrice, lineCurrency)
           const lineTotalDisplay = unitPrice === null
-            ? { text: 'Price unavailable' }
+            ? { text: t('cart.priceUnavailable') }
             : formatPrice(unitPrice * item.quantity, lineCurrency)
 
           return (
@@ -106,10 +132,17 @@ export default function CheckoutSummary({
       </ul>
 
       <dl className="checkout-summary-rows">
-        {subtotalEntries.map(([sourceCurrency, amount]) => (
+        {authoritativeSubtotalKobo !== null ? (
+          <div className="checkout-summary-row">
+            <dt className="checkout-summary-label">{t('checkout.subtotal')}</dt>
+            <dd className="checkout-summary-value">
+              {formatPrice(authoritativeSubtotalKobo / 100, SHIPPING_CURRENCY).text}
+            </dd>
+          </div>
+        ) : subtotalEntries.map(([sourceCurrency, amount]) => (
           <div className="checkout-summary-row" key={sourceCurrency}>
             <dt className="checkout-summary-label">
-              Subtotal
+              {t('checkout.subtotal')}
               {subtotalEntries.length > 1
                 ? ` (${sourceCurrency})`
                 : ''}
@@ -119,15 +152,66 @@ export default function CheckoutSummary({
             </dd>
           </div>
         ))}
+        {welcomePromotion?.discountKobo > 0 && (
+          <div className="checkout-summary-row">
+            <dt className="checkout-summary-label">{t('checkout.welcomeDiscount')}</dt>
+            <dd className="checkout-summary-value">
+              -{formatPrice(welcomePromotion.discountKobo / 100, SHIPPING_CURRENCY).text}
+            </dd>
+          </div>
+        )}
+        {freeShippingDiscountKobo > 0 && (
+          <div className="checkout-summary-row">
+            <dt className="checkout-summary-label">{t('checkout.freeShippingDiscount')}</dt>
+            <dd className="checkout-summary-value">
+              -{formatPrice(freeShippingDiscountKobo / 100, SHIPPING_CURRENCY).text}
+            </dd>
+          </div>
+        )}
         <div className="checkout-summary-row">
-          <dt className="checkout-summary-label">Shipping</dt>
+          <dt className="checkout-summary-label">{t('checkout.shipping')}</dt>
           <dd className="checkout-summary-value checkout-summary-shipping">
             {hasShippingFee
-              ? `${formatPrice(shippingFee, FLAT_SHIPPING_CURRENCY).text} (flat rate)`
+              ? formatPrice(shippingFee / 100, SHIPPING_CURRENCY).text
               : shippingLabel}
           </dd>
         </div>
+        {landedCostBreakdown?.status === 'verified' && (landedCostBreakdown.lines || []).map((line) => (
+          <div className="checkout-summary-row" key={line.key}>
+            <dt className="checkout-summary-label">{t(`checkout.${line.key}`)}</dt>
+            <dd className="checkout-summary-value">
+              {formatPrice(line.amountKobo / 100, SHIPPING_CURRENCY).text}
+            </dd>
+          </div>
+        ))}
+        {landedCostBreakdown?.status === 'unavailable' && (
+          <div className="checkout-summary-row">
+            <dt className="checkout-summary-label">{t('checkout.importDuties')}</dt>
+            <dd className="checkout-summary-value">
+              {t('checkout.dutiesPending')}
+            </dd>
+          </div>
+        )}
+        {freeShippingDiscountKobo > 0 && originalShippingFee !== null && (
+          <div className="checkout-summary-row">
+            <dt className="checkout-summary-label">{t('checkout.originalShipping')}</dt>
+            <dd className="checkout-summary-value">
+              {formatPrice(originalShippingFee / 100, SHIPPING_CURRENCY).text}
+            </dd>
+          </div>
+        )}
       </dl>
+
+      {promotionPreview?.status === 'loading' && (
+        <p className="checkout-summary-note" role="status">
+          {t('cart.checkingPromotions')}
+        </p>
+      )}
+      {promotionPreview?.status === 'error' && (
+        <p className="checkout-summary-note" role="status">
+          {t('checkout.promotionUnavailable')}
+        </p>
+      )}
 
       {sourceCurrencies.map((sourceCurrency) => (
         <CurrencyNotice
@@ -139,23 +223,23 @@ export default function CheckoutSummary({
       <div className="checkout-summary-divider" aria-hidden="true" />
 
       <div className="checkout-summary-total">
-        <span className="checkout-summary-total-label">Total</span>
+        <span className="checkout-summary-total-label">{t('checkout.total')}</span>
         <span
           className={`checkout-summary-total-value${
             total === null ? ' checkout-summary-total-unavailable' : ''
           }`}
         >
           {total === null
-            ? 'Unavailable'
-            : formatPrice(total, currency).text}
+            ? t('common.unavailable')
+            : total}
         </span>
       </div>
       <p className="checkout-summary-note">
         {total === null
-          ? `A single total in ${currency} is unavailable until verified exchange rates are configured for every currency in this order.`
+          ? t('home.totalUnavailableExchange', { currency })
           : hasShippingFee
-            ? 'The flat shipping fee shown above is added to your order total.'
-            : 'Final total will be updated after delivery costs are calculated.'}
+            ? t('home.shippingEstimate')
+            : t('home.totalAfterDelivery')}
       </p>
     </aside>
   )

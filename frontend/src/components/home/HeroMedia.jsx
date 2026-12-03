@@ -1,13 +1,20 @@
+import { useTranslation } from 'react-i18next'
+
 export default function HeroMedia({ className = '', ...props }) {
+  const { t } = useTranslation()
   return (
-    <div className={`hero-media ${className}`} role="img" aria-label="JOJO HUB marketplace showcasing gifts, flowers, fashion accessories, and personalized products">
+    <div className={`hero-media ${className}`} role="img" aria-label={t('home.heroImageAlt')}>
       <picture>
         <source media="(max-width: 768px)" srcSet="/hero-mobile.svg" type="image/svg+xml" />
         <img
           src="/hero-desktop.svg"
-          alt="Curated selection of gifts including flower bouquet, teddy bear, handbag, shoes, and mug representing JOJO HUB marketplace variety"
+          alt={t('home.heroImageAlt')}
           {...props}
           className="hero-image"
+          loading="eager"
+          fetchPriority="high"
+          width="800"
+          height="600"
         />
       </picture>
     </div>

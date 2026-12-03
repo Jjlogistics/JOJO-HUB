@@ -2,8 +2,10 @@ import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
 import { getSpecialDeliveryOptions } from '../../data/specialDelivery'
 import SpecialDeliveryCard from './SpecialDeliveryCard'
+import { useTranslation } from 'react-i18next'
 
 export default function SpecialDelivery() {
+  const { t } = useTranslation()
   const options = getSpecialDeliveryOptions()
 
   return (
@@ -11,19 +13,21 @@ export default function SpecialDelivery() {
       <div className="container">
         <header className="special-delivery-header">
           <div className="special-delivery-header-content">
-            <span className="special-delivery-eyebrow">SPECIAL DELIVERY</span>
+            <span className="special-delivery-eyebrow">
+              {t('home.specialDeliveryEyebrow')}
+            </span>
             <h2 id="special-delivery-heading" className="special-delivery-heading">
-              Send Something Special, Sooner
+              {t('home.specialDeliveryTitle')}
             </h2>
             <p className="special-delivery-supporting">
-              Selected gifts and treats are available for faster delivery to eligible locations in the USA and Canada.
+              {t('home.specialDeliveryText')}
             </p>
             <Link
               to="/special-delivery"
               className="special-delivery-cta"
-              aria-label="Explore special delivery options"
+              aria-label={t('home.specialDeliveryCta')}
             >
-              Explore Special Delivery
+              {t('home.specialDeliveryCta')}
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
           </div>

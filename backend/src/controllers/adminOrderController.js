@@ -72,7 +72,7 @@ export function createAdminOrderController({
         .find({ email: pattern })
         .limit(MAX_EMAIL_MATCHES)
         .toArray()
-      return users.map((u) => String(u.firebaseUid || u._id || '')).filter(Boolean)
+      return users.map((u) => String(u._id || '')).filter(Boolean)
     } catch {
       return []
     }
@@ -92,7 +92,7 @@ export function createAdminOrderController({
         ? disputeRepository.collection.find({ orderId: { $in: variants } }).sort({ createdAt: -1 }).toArray().catch(() => [])
         : Promise.resolve([]),
       userRepository && order.customerId
-        ? userRepository.findByFirebaseUid(String(order.customerId)).catch(() => null)
+        ? userRepository.findById(String(order.customerId)).catch(() => null)
         : Promise.resolve(null),
       Promise.resolve({}),
     ])

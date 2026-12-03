@@ -59,21 +59,33 @@
 
 .shop-search-icon {
   position: absolute;
-  left: var(--space-3);
+  left: var(--space-4);
+  top: 50%;
+  transform: translateY(-50%);
   color: var(--color-text-secondary);
   pointer-events: none;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 2;
+  width: 20px;
+  height: 20px;
 }
 
 .shop-search-input {
-  padding-left: var(--space-10);
-  padding-right: var(--space-10);
+  padding-left: calc(var(--space-4) + 20px + var(--space-4)) !important;
+  padding-right: calc(var(--space-8) + 8px);
   border-radius: var(--radius-pill);
+  line-height: 1.5;
+  min-height: 44px;
 }
 
 .shop-search-clear {
   position: absolute;
   right: var(--space-2);
+  top: 50%;
+  transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -85,6 +97,7 @@
   color: var(--color-text-secondary);
   cursor: pointer;
   transition: color var(--transition-fast), background var(--transition-fast);
+  z-index: 1;
 }
 
 .shop-search-clear:hover {
@@ -188,10 +201,11 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  min-height: 44px;
   font-size: 0.9rem;
   color: var(--color-text);
   cursor: pointer;
-  padding: var(--space-1) 0;
+  padding: var(--space-2) 0;
   border-radius: var(--radius-sm);
 }
 
@@ -323,19 +337,19 @@
   background: rgba(11, 47, 32, 0.5);
   display: flex;
   justify-content: flex-end;
-  animation: shop-overlay-fade-in var(--transition-normal) ease-out;
+  animation: shop-overlay-fade-in var(--transition-normal);
 }
 
-.shop-drawer {
-  width: min(360px, 100%);
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-warm-white);
-  box-shadow: var(--shadow-soft);
-  animation: shop-drawer-slide-in var(--transition-normal) ease-out;
-  overflow: hidden;
-}
+  .shop-drawer {
+    width: min(360px, 100vw);
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    background: var(--color-warm-white);
+    box-shadow: var(--shadow-soft);
+    animation: shop-drawer-slide-in var(--transition-normal);
+    overflow: hidden;
+  }
 
 .shop-drawer-header {
   display: flex;

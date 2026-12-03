@@ -14,11 +14,6 @@ export function validate(data = {}) {
   const emailResult = normalizeEmail(data.email)
   if (!emailResult.valid) errors.push(emailResult.error.message)
 
-  if (data.firebaseUid !== undefined && data.firebaseUid !== null) {
-    if (!nonEmptyString(data.firebaseUid)) {
-      errors.push('firebaseUid must be a non-empty string')
-    }
-  }
   if (data.emailNormalized !== undefined && data.emailNormalized !== null) {
     if (!nonEmptyString(data.emailNormalized)) {
       errors.push('emailNormalized must be a non-empty string')
@@ -42,13 +37,11 @@ export function validate(data = {}) {
   if (errors.length) return { valid: false, errors }
 
   const value = { ...data }
-  // Keep Firebase-linked profiles and legacy password users structurally valid.
-  if (value.firebaseUid != null) value.firebaseUid = value.firebaseUid.trim()
   if (value.emailNormalized == null && emailResult.valid) {
     value.emailNormalized = emailResult.emailNormalized
   }
   if (value.role == null) value.role = 'customer'
-  if (value.authProvider == null) value.authProvider = value.firebaseUid ? 'unknown' : 'password'
+  if (value.authProvider == null) value.authProvider = 'password'
   if (value.displayName === undefined) value.displayName = null
   return { valid: true, value: withTimestamps(value) }
 }
@@ -56,5 +49,4 @@ export function validate(data = {}) {
 export const indexes = [
   { key: { email: 1 }, unique: true },
   { key: { emailNormalized: 1 }, unique: true, sparse: true },
-  { key: { firebaseUid: 1 }, unique: true, sparse: true },
 ]

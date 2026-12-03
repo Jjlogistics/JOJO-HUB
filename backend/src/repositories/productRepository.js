@@ -103,7 +103,7 @@ export class ProductRepository extends BaseRepository {
       if (byObjectId) return byObjectId
     }
     return this.collection.findOne(
-      { $or: [{ id: value }, { firebaseProductId: value }] },
+      { $or: [{ id: value }, { slug: value }] },
       session ? { session } : undefined,
     )
   }

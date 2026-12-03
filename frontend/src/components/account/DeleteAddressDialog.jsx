@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { AlertTriangle, Trash2, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 import { getCountryByCode } from '../../data/countries'
 
 export default function DeleteAddressDialog({
@@ -8,6 +9,7 @@ export default function DeleteAddressDialog({
   onConfirm,
   onClose,
 }) {
+  const { t } = useTranslation()
   const dialogRef = useRef(null)
   const confirmRef = useRef(null)
 
@@ -79,28 +81,26 @@ export default function DeleteAddressDialog({
         <header className="dialog-header">
           <h2 id="delete-address-title" className="dialog-title">
             <AlertTriangle size={18} aria-hidden="true" />
-            Delete address?
+            {t('account.deleteAddressTitle')}
           </h2>
           <button
             type="button"
             className="dialog-close"
             onClick={onClose}
             disabled={isDeleting}
-            aria-label="Close dialog"
+            aria-label={t('common.close')}
           >
             <X size={18} aria-hidden="true" />
           </button>
         </header>
 
         <p id="delete-address-description" className="dialog-description">
-          This will permanently remove the following address from your
-          account:
+          {t('account.deleteAddressDescription')}
         </p>
         <p className="dialog-address-summary">{summary}</p>
         {address.isDefault && (
           <p className="dialog-note">
-            This is your default address. Another saved address will become
-            your default.
+            {t('account.deleteDefaultAddressNote')}
           </p>
         )}
 
@@ -108,21 +108,21 @@ export default function DeleteAddressDialog({
           <button
             type="button"
             className="btn btn-ghost"
-            onClick={onClose}
-            disabled={isDeleting}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            className={`btn btn-danger${isDeleting ? ' btn-loading' : ''}`}
-            onClick={onConfirm}
-            disabled={isDeleting}
-            ref={confirmRef}
-          >
-            <Trash2 size={15} aria-hidden="true" />
-            {isDeleting ? 'Deleting…' : 'Delete Address'}
-          </button>
+          onClick={onClose}
+          disabled={isDeleting}
+        >
+          {t('common.cancel')}
+        </button>
+        <button
+          type="button"
+          className={`btn btn-danger${isDeleting ? ' btn-loading' : ''}`}
+          onClick={onConfirm}
+          disabled={isDeleting}
+          ref={confirmRef}
+        >
+          <Trash2 size={15} aria-hidden="true" />
+          {isDeleting ? t('account.deleting') : t('account.deleteAddressConfirm')}
+        </button>
         </div>
       </div>
     </div>

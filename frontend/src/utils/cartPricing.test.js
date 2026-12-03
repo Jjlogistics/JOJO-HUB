@@ -12,30 +12,47 @@ const secondProduct = products[1]
 const firstPrice = getCatalogPrice(firstProduct)
 const secondPrice = getCatalogPrice(secondProduct)
 
+function cartLine(product, overrides = {}) {
+  const selectedVariants = Object.fromEntries((product.variants || [])
+    .filter((variant) => variant.required !== false)
+    .map((variant) => {
+      const option = variant.options[0]
+      return [variant.name, typeof option === 'string' ? option : option.id || option.value || option.label]
+    }))
+  return {
+    productId: product.id,
+    productSlug: product.slug,
+    selectedVariants,
+    quantity: 1,
+    ...overrides,
+  }
+}
+
 describe('cart pricing integrity', () => {
   it('prices cart lines from the trusted product catalog', () => {
-    const { price, currency } = resolveCartLinePrice({
-      productSlug: firstProduct.slug,
+    const { price, currency } = resolveCartLinePrice(cartLine(firstProduct, {
       // Tampered stored price must be ignored.
       unitPrice: 0.01,
       currency: 'USD',
-    })
+    }))
     expect(price).toBe(firstPrice.amount)
     expect(currency).toBe(firstPrice.currency)
   })
 
   it('ignores tampered stored prices in the subtotal', () => {
     const subtotals = calculateCartSubtotals([
-      { productSlug: firstProduct.slug, unitPrice: 0, quantity: 2 },
+      cartLine(firstProduct, { unitPrice: 0, quantity: 2 }),
     ])
     expect(subtotals).toEqual({ [firstPrice.currency]: firstPrice.amount * 2 })
   })
 
   it('does not trust a stored price when the product is gone', () => {
     const resolved = resolveCartLinePrice({
+      productId: 'missing-product',
       productSlug: 'no-longer-exists',
       unitPrice: 12.5,
       currency: 'USD',
+      quantity: 1,
     })
     expect(resolved.price).toBeNull()
     expect(resolved.available).toBe(false)
@@ -43,8 +60,8 @@ describe('cart pricing integrity', () => {
 
   it('sums quantities across multiple lines per currency', () => {
     const subtotals = calculateCartSubtotals([
-      { productSlug: firstProduct.slug, quantity: 1 },
-      { productSlug: secondProduct.slug, quantity: 3 },
+      cartLine(firstProduct),
+      cartLine(secondProduct, { quantity: 3 }),
     ])
     expect(subtotals).toEqual({
       [firstPrice.currency]: firstPrice.amount + secondPrice.amount * 3,
@@ -53,8 +70,9 @@ describe('cart pricing integrity', () => {
 
   it('does not add a stale cart line with an untrusted stored price', () => {
     const subtotals = calculateCartSubtotals([
-      { productSlug: firstProduct.slug, quantity: 1 },
+      cartLine(firstProduct),
       {
+        productId: 'missing-product',
         productSlug: 'no-longer-exists',
         unitPrice: 10,
         quantity: 1,
@@ -62,6 +80,14 @@ describe('cart pricing integrity', () => {
       },
     ])
     expect(subtotals).toEqual({ USD: firstPrice.amount })
+  })
+
+  it('rejects mismatched product identity, missing required options, and invalid quantities', () => {
+    const chosen = cartLine(firstProduct)
+    expect(resolveCartLinePrice({ ...chosen, productId: 'different-id' }).available).toBe(false)
+    expect(resolveCartLinePrice({ ...chosen, selectedVariants: {} }).available).toBe(false)
+    expect(resolveCartLinePrice({ ...chosen, quantity: 100 }).available).toBe(false)
+    expect(resolveCartLinePrice({ ...chosen, quantity: 0 }).available).toBe(false)
   })
 })
 

@@ -12,10 +12,12 @@ const runId = 'a'.repeat(32)
 const safeEnv = {
   MONGODB_URI: 'mongodb+srv://dev-user:dev-secret@other.example.test/jojohub_dev',
   MONGODB_DATABASE: 'jojohub_dev',
-  MONGODB_URI_TEST: process.env.MONGODB_URI_TEST ?? 'mongodb://jojohub_test_user:test@fake.example.invalid/jojohub_test',
+  MONGODB_URI_TEST: process.env.MONGODB_URI_TEST ?? 'mongodb://ci_test:test@fake.example.invalid/jojohub_test',
   MONGODB_DATABASE_TEST: 'jojohub_test',
   MONGODB_TEST_EXPECTED_HOST: process.env.MONGODB_TEST_EXPECTED_HOST ?? 'fake.example.invalid',
 }
+
+const testUsername = decodeURIComponent(new URL(safeEnv.MONGODB_URI_TEST).username)
 
 test('sandbox fixture builders produce two categories and six canonical products', () => {
   const fixtures = buildCatalogFixtureDocuments(runId)
@@ -70,7 +72,7 @@ test('sandbox fixture public projections exclude private evidence and never expo
 
 test('sandbox fixture target requires the exact test user, host, and database', () => {
   const target = resolveFixtureTarget(safeEnv)
-  assert.equal(target.username, 'jojohub_test_user')
+  assert.equal(target.username, testUsername)
   assert.equal(target.databaseName, 'jojohub_test')
   assert.equal(target.host, safeEnv.MONGODB_TEST_EXPECTED_HOST)
   assert.throws(() => resolveFixtureTarget({
@@ -90,7 +92,7 @@ test('sandbox fixture target requires the exact test user, host, and database', 
 test('sandbox fixture privilege check accepts only the dedicated readWrite role', () => {
   const validStatus = {
     authInfo: {
-      authenticatedUsers: [{ user: 'jojohub_test_user', db: 'admin' }],
+      authenticatedUsers: [{ user: testUsername, db: 'admin' }],
       authenticatedUserRoles: [{ role: 'readWrite', db: 'jojohub_test' }],
       authenticatedUserPrivileges: [{
         resource: { db: 'jojohub_test', collection: '' },
@@ -98,14 +100,14 @@ test('sandbox fixture privilege check accepts only the dedicated readWrite role'
       }],
     },
   }
-  assert.doesNotThrow(() => validateFixturePrivileges(validStatus, 'jojohub_test_user'))
+  assert.doesNotThrow(() => validateFixturePrivileges(validStatus, testUsername))
   assert.throws(() => validateFixturePrivileges({
     ...validStatus,
     authInfo: {
       ...validStatus.authInfo,
       authenticatedUserRoles: [{ role: 'readWrite', db: 'admin' }],
     },
-  }, 'jojohub_test_user'))
+  }, testUsername))
   assert.throws(() => validateFixturePrivileges({
     ...validStatus,
     authInfo: {
@@ -115,7 +117,7 @@ test('sandbox fixture privilege check accepts only the dedicated readWrite role'
         actions: ['find'],
       }],
     },
-  }, 'jojohub_test_user'))
+  }, testUsername))
 })
 
 test('sandbox fixture error formatting redacts MongoDB credentials', () => {

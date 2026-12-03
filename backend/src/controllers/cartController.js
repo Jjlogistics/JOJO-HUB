@@ -21,20 +21,20 @@ export function createCartController(service = new CartService()) {
   }
 
   return {
-    get: (req, res) => handle(res, () => service.getCart(req.firebaseIdentity)),
+    get: (req, res) => handle(res, () => service.getCart(req.user)),
     addItem: (req, res) => handle(res, async () => {
-      const result = await service.addItem(req.firebaseIdentity, req.body)
+      const result = await service.addItem(req.user, req.body)
       res.status(201)
       return result
     }),
     merge: (req, res) => handle(res, () => service.mergeCart(
-      req.firebaseIdentity,
+      req.user,
       req.get('Idempotency-Key'),
       req.body,
     )),
-    updateItem: (req, res) => handle(res, () => service.updateItem(req.firebaseIdentity, req.params.productId, req.body)),
-    removeItem: (req, res) => handle(res, () => service.removeItem(req.firebaseIdentity, req.params.productId)),
-    clear: (req, res) => handle(res, () => service.clearCart(req.firebaseIdentity)),
+    updateItem: (req, res) => handle(res, () => service.updateItem(req.user, req.params.productId, req.body)),
+    removeItem: (req, res) => handle(res, () => service.removeItem(req.user, req.params.productId)),
+    clear: (req, res) => handle(res, () => service.clearCart(req.user)),
   }
 }
 

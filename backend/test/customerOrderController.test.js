@@ -33,8 +33,8 @@ function stubRepository() {
   }
 }
 
-function identity(uid = 'firebase-uid-1') {
-  return { firebaseIdentity: { uid } }
+function identity(uid = 'customer-1') {
+  return { user: { id: uid } }
 }
 
 test('customer order list caps the page size at the documented maximum', async () => {

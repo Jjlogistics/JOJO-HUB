@@ -1,6 +1,13 @@
 ﻿import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { connectTestDb, cleanupTestUsers, generateIdentity, startBackend, createClient } from './authHarness.js'
+import {
+  connectTestDb,
+  cleanupTestUsers,
+  generateIdentity,
+  startBackend,
+  createClient,
+  verifyTestEmail,
+} from './authHarness.js'
 
 const emails = []
 
@@ -21,6 +28,7 @@ test('access token is rejected by the refresh endpoint', async () => {
     headers: { 'content-type': 'application/json', 'x-csrf-token': csrfRes.body.csrfToken },
     body: JSON.stringify({ email: id.email, password: id.password, name: id.name }),
   })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token')
   const loginRes = await clientHttp.request('/api/auth/login', {
     method: 'POST',
@@ -47,6 +55,7 @@ test('refresh token rotation', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password }) })
   const refreshToken1 = clientHttp.jar.get('refreshToken')
@@ -74,6 +83,7 @@ test('refresh token reuse detection', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password }) })
   const oldRefresh = clientHttp.jar.get('refreshToken')
@@ -96,6 +106,7 @@ test('logout invalidation', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password }) })
   const logoutToken = (await clientHttp.request('/api/csrf-token')).body.csrfToken
@@ -115,6 +126,7 @@ test('password change', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password }) })
   const csrfP = await clientHttp.request('/api/csrf-token')
@@ -140,6 +152,7 @@ test('rate limiting', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   for (let i = 0; i < 21; i++) {
     csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
     await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: 'badpass' }) })
@@ -160,6 +173,7 @@ test('protected route authorization', async () => {
   emails.push(id.email)
   let csrfRes = await clientHttp.request('/api/csrf-token'); let token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/register', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password, name: id.name }) })
+  await verifyTestEmail(backend, clientHttp, id.email)
   csrfRes = await clientHttp.request('/api/csrf-token'); token = csrfRes.body.csrfToken
   await clientHttp.request('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json', 'x-csrf-token': token }, body: JSON.stringify({ email: id.email, password: id.password }) })
   const me = await clientHttp.request('/api/auth/me')

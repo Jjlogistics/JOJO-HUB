@@ -1,20 +1,23 @@
 import { Minus, Plus } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
 export default function CartItemQuantity({
   quantity,
   productName,
   onQuantityChange,
+  disabled = false,
 }) {
+  const { t } = useTranslation()
   const isMinimum = quantity <= 1
 
   function handleDecrease() {
-    if (!isMinimum) {
+    if (!isMinimum && !disabled) {
       onQuantityChange(quantity - 1)
     }
   }
 
   function handleIncrease() {
-    onQuantityChange(quantity + 1)
+    if (!disabled) onQuantityChange(Math.min(99, quantity + 1))
   }
 
   function handleInputChange(event) {
@@ -22,7 +25,7 @@ export default function CartItemQuantity({
     if (Number.isNaN(value) || value < 1) {
       onQuantityChange(1)
     } else {
-      onQuantityChange(value)
+      onQuantityChange(Math.min(99, value))
     }
   }
 
@@ -30,14 +33,14 @@ export default function CartItemQuantity({
     <div
       className="cart-item-quantity"
       role="group"
-      aria-label={`Quantity for ${productName}`}
+      aria-label={t('cart.cartItemQuantityFor', { name: productName })}
     >
       <button
         type="button"
         className="cart-quantity-button"
         onClick={handleDecrease}
-        disabled={isMinimum}
-        aria-label={`Decrease quantity for ${productName}`}
+        disabled={isMinimum || disabled}
+        aria-label={t('cart.cartItemDecreaseQuantity', { name: productName })}
       >
         <Minus size={16} aria-hidden="true" />
       </button>
@@ -46,16 +49,19 @@ export default function CartItemQuantity({
         className="cart-quantity-input"
         value={quantity}
         min="1"
+        max="99"
         step="1"
         inputMode="numeric"
         onChange={handleInputChange}
-        aria-label="Quantity"
+        disabled={disabled}
+        aria-label={t('cart.quantity')}
       />
       <button
         type="button"
         className="cart-quantity-button"
         onClick={handleIncrease}
-        aria-label={`Increase quantity for ${productName}`}
+        disabled={disabled}
+        aria-label={t('cart.cartItemIncreaseQuantity', { name: productName })}
       >
         <Plus size={16} aria-hidden="true" />
       </button>

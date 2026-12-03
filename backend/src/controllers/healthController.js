@@ -1,6 +1,6 @@
 import {
   isDatabaseConnected as defaultIsDatabaseConnected,
-  pingDatabase as defaultPingDatabase,
+  checkDatabaseAccess as defaultCheckDatabaseAccess,
 } from '../config/db.js'
 
 // A readiness probe must fail fast during an outage instead of waiting for the
@@ -30,12 +30,12 @@ function withTimeout(promise, timeoutMs) {
 }
 
 // Liveness answers "is the process up?" and must never depend on a downstream
-// system, so it stays 200 even during a database outage. Readiness (healthCheck)
-// actively verifies the database so a post-startup outage is reported honestly
-// instead of trusting the cached connection flag set at startup.
+// system, so it stays 200 even during a database outage. Readiness actively
+// verifies database connectivity and application read permissions instead of
+// trusting the cached connection flag set at startup.
 export function createHealthController({
   isDatabaseConnected = defaultIsDatabaseConnected,
-  pingDatabase = defaultPingDatabase,
+  checkDatabaseAccess = defaultCheckDatabaseAccess,
   probeTimeoutMs = DEFAULT_PROBE_TIMEOUT_MS,
   now = () => new Date(),
 } = {}) {
@@ -62,7 +62,7 @@ export function createHealthController({
       }
 
       try {
-        await withTimeout(pingDatabase(), probeTimeoutMs)
+        await withTimeout(checkDatabaseAccess(), probeTimeoutMs)
         return res.status(200).json({
           status: 'ok',
           api: 'available',
@@ -74,7 +74,7 @@ export function createHealthController({
         return res.status(503).json({
           status: 'degraded',
           api: 'available',
-          database: 'unreachable',
+          database: 'unavailable',
           environment,
           timestamp: toIsoString(now),
         })

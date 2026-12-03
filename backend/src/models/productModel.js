@@ -23,7 +23,6 @@ const LOCAL_IMAGE_PATTERN = /^\/(?:products|special-delivery)\/[A-Za-z0-9_-]+\.(
 const SUPPORTED_TOP_LEVEL_FIELDS = new Set([
   '_id',
   'id',
-  'firebaseProductId',
   'name',
   'slug',
   'sku',
@@ -107,34 +106,7 @@ const SUPPORTED_SUPPLIER_FIELDS = new Set([
 function isValidDate(value) {
   if (value instanceof Date) return Number.isFinite(value.getTime())
   if (typeof value === 'string') return value.trim().length > 0 && Number.isFinite(Date.parse(value))
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
-  if (typeof value.toDate === 'function') {
-    try {
-      const date = value.toDate()
-      return date instanceof Date && Number.isFinite(date.getTime())
-    } catch {
-      return false
-    }
-  }
-  if (typeof value.toMillis === 'function') {
-    try {
-      const millis = value.toMillis()
-      return Number.isSafeInteger(millis) && Number.isFinite(new Date(millis).getTime())
-    } catch {
-      return false
-    }
-  }
-  const timestampFields = Object.keys(value)
-  if (timestampFields.some((field) => !['seconds', 'nanoseconds', '_seconds', '_nanoseconds'].includes(field))) {
-    return false
-  }
-  const seconds = value.seconds ?? value._seconds
-  const nanoseconds = value.nanoseconds ?? value._nanoseconds ?? 0
-  return Number.isSafeInteger(seconds) &&
-    Number.isSafeInteger(nanoseconds) &&
-    nanoseconds >= 0 &&
-    nanoseconds < 1000000000 &&
-    Number.isFinite(new Date(seconds * 1000 + Math.floor(nanoseconds / 1000000)).getTime())
+  return false
 }
 
 function isText(value, maxLength, { allowNull = false, required = false } = {}) {
@@ -317,7 +289,7 @@ function validateSupplier(supplier, errors) {
   }
   if (supplier.supplierLastCheckedAt !== undefined && supplier.supplierLastCheckedAt !== null &&
     !isValidDate(supplier.supplierLastCheckedAt)) {
-    errors.push('supplier.supplierLastCheckedAt must be a valid Date or Firebase timestamp')
+    errors.push('supplier.supplierLastCheckedAt must be a valid Date or date string')
   }
   if (supplier.supplierImages !== undefined) {
     validateSupplierImageList(supplier.supplierImages, 'supplier.supplierImages', errors)
@@ -529,10 +501,6 @@ export function validate(data = {}) {
     errors.push('slug must be lowercase, hyphen-separated, and at most 180 characters')
   }
   if (!PRODUCT_STATUSES.includes(status)) errors.push('status is invalid')
-  if (data.firebaseProductId !== undefined && data.firebaseProductId !== null &&
-    (typeof data.firebaseProductId !== 'string' || !ID_PATTERN.test(data.firebaseProductId))) {
-    errors.push('firebaseProductId is invalid')
-  }
   if (data.sku !== undefined && data.sku !== null &&
     (!isText(data.sku, SKU_MAX_LENGTH) || data.sku.length === 0)) {
     errors.push(`sku must be at most ${SKU_MAX_LENGTH} characters`)
@@ -624,7 +592,7 @@ export function validate(data = {}) {
     errors.push('verificationStatus is invalid')
   }
   if (data.verifiedAt !== undefined && data.verifiedAt !== null && !isValidDate(data.verifiedAt)) {
-    errors.push('verifiedAt must be a valid Date or Firebase timestamp')
+    errors.push('verifiedAt must be a valid Date or date string')
   }
   if (data.verifiedBy !== undefined && data.verifiedBy !== null && !isText(data.verifiedBy, 128, { required: true })) {
     errors.push('verifiedBy must be a non-empty string')
@@ -676,7 +644,7 @@ export function validate(data = {}) {
   }
   for (const field of ['createdAt', 'updatedAt', 'publishedAt', 'archivedAt']) {
     if (data[field] !== undefined && data[field] !== null && !isValidDate(data[field])) {
-      errors.push(`${field} must be a valid Date or Firebase timestamp`)
+      errors.push(`${field} must be a valid Date or date string`)
     }
   }
   for (const field of ['createdBy', 'updatedBy']) {
@@ -772,7 +740,7 @@ export function toPublicProductProjection(product) {
     .map(({ url, altText }) => ({ url, altText }))
 
   return {
-    id: product.id || product.firebaseProductId || String(product._id || ''),
+    id: product.id || String(product._id || ''),
     slug: product.slug,
     name: product.name,
     description: product.description || '',

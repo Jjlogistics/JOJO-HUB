@@ -77,7 +77,7 @@ export class CatalogService {
   async getProduct(identifier) {
     if (typeof identifier !== 'string' || !identifier.trim()) return null
     const value = identifier.trim()
-    const filters = [{ slug: value }, { id: value }, { firebaseProductId: value }]
+    const filters = [{ slug: value }, { id: value }]
     if (ObjectId.isValid(value)) filters.push({ _id: new ObjectId(value) })
     for (const filter of filters) {
       const product = await this.productRepository.findPublishedOne(filter)

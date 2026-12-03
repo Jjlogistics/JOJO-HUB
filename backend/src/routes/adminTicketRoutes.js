@@ -19,11 +19,11 @@ export function createAdminTicketRoutes(db, {
   const controller = createAdminTicketController({ ticketService: service })
 
   router.use(authenticate)
-  router.get('/support/tickets', requirePermission('tickets:read'), controller.list)
-  router.get('/support/tickets/:ticketId', requirePermission('tickets:read'), controller.get)
-  router.post('/support/tickets/:ticketId/replies', requirePermission('tickets:write'), controller.reply)
-  router.patch('/support/tickets/:ticketId/status', requirePermission('tickets:write'), controller.updateStatus)
-  router.patch('/support/tickets/:ticketId/assign', requirePermission('tickets:write'), controller.assign)
+  router.get('/tickets', requirePermission('tickets:read'), controller.list)
+  router.get('/tickets/:ticketId', requirePermission('tickets:read'), controller.get)
+  router.post('/tickets/:ticketId/replies', requirePermission('tickets:write'), controller.reply)
+  router.patch('/tickets/:ticketId/status', requirePermission('tickets:write'), controller.updateStatus)
+  router.patch('/tickets/:ticketId/assign', requirePermission('tickets:write'), controller.assign)
 
   return router
 }

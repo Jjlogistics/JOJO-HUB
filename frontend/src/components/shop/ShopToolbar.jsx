@@ -1,11 +1,14 @@
 import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
 
+// Only sorting options backed by reliable data are offered.
+// "Newest" needs trustworthy publication dates and "Best Sellers"
+// needs verified sales data; neither exists yet, so they are not
+// presented as functional. "Featured" is an editorial selection.
 const SORT_OPTIONS = [
-  { value: 'featured', label: 'Featured' },
-  { value: 'newest', label: 'Catalog order' },
-  { value: 'price-asc', label: 'Price: low to high' },
-  { value: 'price-desc', label: 'Price: high to low' },
-  { value: 'best-sellers', label: 'Featured' },
+  { value: 'featured', label: 'shop.featured' },
+  { value: 'price-asc', label: 'shop.priceAscending' },
+  { value: 'price-desc', label: 'shop.priceDescending' },
 ]
 
 export default function ShopToolbar({
@@ -17,6 +20,7 @@ export default function ShopToolbar({
   onOpenFilters,
   filterButtonRef,
 }) {
+  const { t } = useTranslation()
   function handleSearchSubmit(e) {
     e.preventDefault()
   }
@@ -27,9 +31,9 @@ export default function ShopToolbar({
 
   return (
     <div className="shop-toolbar">
-      <form className="shop-search" role="search" aria-label="Product search" onSubmit={handleSearchSubmit}>
+      <form className="shop-search" role="search" aria-label={t('shop.productSearch')} onSubmit={handleSearchSubmit}>
         <label htmlFor="shop-search-input" className="sr-only">
-          Search products by name or category
+          {t('shop.searchLabel')}
         </label>
         <div className="shop-search-wrapper">
           <Search size={18} className="shop-search-icon" aria-hidden="true" />
@@ -37,7 +41,7 @@ export default function ShopToolbar({
             id="shop-search-input"
             type="search"
             className="input shop-search-input"
-            placeholder="Search products or categories"
+            placeholder={t('shop.searchPlaceholder')}
             value={search}
             onChange={(e) => onSearchChange(e.target.value)}
             autoComplete="off"
@@ -47,7 +51,7 @@ export default function ShopToolbar({
               type="button"
               className="shop-search-clear"
               onClick={handleClearSearch}
-              aria-label="Clear search"
+              aria-label={t('shop.clearSearch')}
             >
               <X size={16} aria-hidden="true" />
             </button>
@@ -60,10 +64,12 @@ export default function ShopToolbar({
         className="btn btn-secondary shop-filter-trigger"
         onClick={onOpenFilters}
         ref={filterButtonRef}
-        aria-label={activeFilterCount > 0 ? `Open filters, ${activeFilterCount} active` : 'Open filters'}
+        aria-label={activeFilterCount > 0
+          ? t('shop.openFiltersCount', { count: activeFilterCount })
+          : t('shop.openFilters')}
       >
         <SlidersHorizontal size={18} aria-hidden="true" />
-        Filters
+        {t('shop.filters')}
         {activeFilterCount > 0 && (
           <span className="shop-filter-count" aria-hidden="true">
             {activeFilterCount}
@@ -73,20 +79,24 @@ export default function ShopToolbar({
 
       <div className="shop-sort">
         <label htmlFor="shop-sort-select" className="shop-sort-label">
-          Sort by
+          {t('shop.sortBy')}
         </label>
         <select
           id="shop-sort-select"
           className="select shop-sort-select"
           value={sort}
           onChange={(e) => onSortChange(e.target.value)}
+          aria-describedby="shop-sort-description"
         >
           {SORT_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
-              {option.label}
+              {t(option.label)}
             </option>
           ))}
         </select>
+        <span id="shop-sort-description" className="sr-only">
+          {t('shop.sortDescription', 'Sort the product list by the selected option.')}
+        </span>
       </div>
     </div>
   )

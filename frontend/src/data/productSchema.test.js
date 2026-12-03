@@ -12,15 +12,16 @@ const validProduct = {
   status: 'published',
   baseCurrency: 'NGN',
   priceKobo: 125000,
-  priceVerification: { status: 'verified', verifiedAt: '2026-10-10T00:00:00Z' },
+  priceVerification: { status: 'verified', sourceRef: 'reviewed-price-source', verificationMethod: 'admin-attestation-v1', verifiedBy: 'trusted-admin', verifiedAt: '2026-10-10T00:00:00Z' },
   variants: [],
   sku: 'GH-01',
   inventory: { trackingMode: 'tracked', quantity: 3 },
-  availability: { status: 'verified', verifiedAt: '2026-10-10T00:00:00Z' },
+  availability: { status: 'verified', sourceRef: 'reviewed-inventory-source', verificationMethod: 'admin-attestation-v1', verifiedBy: 'trusted-admin', verifiedAt: '2026-10-10T00:00:00Z' },
   createdAt: new Date(),
   updatedAt: new Date(),
   createdBy: 'trusted-admin',
   updatedBy: 'trusted-admin',
+  revision: 1,
 }
 
 describe('catalog product schema', () => {
@@ -46,12 +47,53 @@ describe('catalog product schema', () => {
   })
 
   it('rejects invalid or duplicate variant identifiers and unverified overrides', () => {
-    const variant = { id: 'red-size', name: 'Size', priceOverrideKobo: null, sku: 'R-S', stockTrackingMode: 'untracked', stockQuantity: null, status: 'active' }
+    const variant = {
+      id: 'size',
+      name: 'Size',
+      required: true,
+      status: 'active',
+      options: [{
+        id: 'small',
+        label: 'Small',
+        priceOverrideKobo: null,
+        sku: 'R-S',
+        stockTrackingMode: 'tracked',
+        stockQuantity: 2,
+        status: 'active',
+      }],
+    }
     expect(validateProduct({ ...validProduct, variants: [variant] }).valid).toBe(true)
     expect(validateProduct({ ...validProduct, variants: [{ ...variant, id: 'bad id' }] }).valid).toBe(false)
     expect(validateProduct({ ...validProduct, variants: [variant, variant] }).valid).toBe(false)
-    expect(validateProduct({ ...validProduct, variants: [{ ...variant, priceOverrideKobo: -5 }] }).valid).toBe(false)
-    expect(validateProduct({ ...validProduct, variants: [{ ...variant, priceOverrideKobo: 1500 }] }).valid).toBe(false)
+    expect(validateProduct({
+      ...validProduct,
+      variants: [{ ...variant, options: [{ ...variant.options[0], stockQuantity: -1 }] }],
+    }).valid).toBe(false)
+    expect(validateProduct({
+      ...validProduct,
+      variants: [{
+        ...variant,
+        options: [{
+          ...variant.options[0],
+          priceOverrideKobo: 1500,
+          priceVerification: {
+            status: 'verified', sourceRef: 'reviewed-variant-price', verificationMethod: 'admin-attestation-v1',
+            verifiedBy: 'trusted-admin', verifiedAt: '2026-10-10T00:00:00Z',
+          },
+        }],
+      }],
+    }).valid).toBe(true)
+    expect(validateProduct({
+      ...validProduct,
+      variants: [{
+        ...variant,
+        options: [{
+          ...variant.options[0],
+          priceOverrideKobo: 1500,
+          priceVerification: { status: 'verified', verifiedAt: '2026-10-10T00:00:00Z' },
+        }],
+      }],
+    }).valid).toBe(false)
   })
 
   it('does not treat drafts, archives, or tracked zero stock as purchasable', () => {
@@ -68,5 +110,15 @@ describe('catalog product schema', () => {
     expect(draft.priceVerification.status).toBe('unverified')
     expect(draft.availability.status).toBe('unverified')
     expect(draft.inventory.quantity).toBeNull()
+    expect(validateProduct(draft).valid).toBe(true)
+    expect(isPurchasableProduct(draft)).toBe(false)
+  })
+
+  it('requires complete administrator evidence and tracked stock for storefront readiness', () => {
+    expect(validateProduct({
+      ...validProduct,
+      priceVerification: { status: 'verified', verifiedAt: '2026-10-10T00:00:00Z' },
+    }, { forPublication: true }).valid).toBe(false)
+    expect(isPurchasableProduct({ ...validProduct, inventory: { trackingMode: 'untracked', quantity: null } })).toBe(false)
   })
 })

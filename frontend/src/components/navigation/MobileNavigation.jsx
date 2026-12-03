@@ -1,34 +1,65 @@
 import { useEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { X, ChevronRight } from 'lucide-react'
-import { categories } from '../../data/categories'
-
-const mobileNavItems = [
-  { to: '/', label: 'Home' },
-  { to: '/shop', label: 'Shop' },
-  { to: '/categories', label: 'Categories' },
-  { to: '/about', label: 'About' },
-  { to: '/how-it-works', label: 'How It Works' },
-  { to: '/contact', label: 'Contact' },
-  { to: '/login', label: 'Account' },
-]
+import { useCatalogSnapshot } from '../../data/products'
+import { categories as staticCategories } from '../../data/categories'
+import { useTranslation } from 'react-i18next'
 
 export default function MobileNavigation({ isOpen, onClose }) {
+  const { t } = useTranslation()
   const panelRef = useRef(null)
-  const previousActiveElement = useRef(null)
+  const catalog = useCatalogSnapshot()
+  // Only an API catalog carries its own category list; every other source
+  // uses the static category set, matching the desktop menu and footer.
+  const catalogCategories = catalog.source === 'mongo-api' ? catalog.categories : staticCategories
+  const categories = catalogCategories.filter((category) =>
+    (catalog.products || []).some((product) => product.categorySlug === category.slug),
+  )
+
+  const mobileNavItems = [
+    { to: '/', label: t('navigation.home') },
+    { to: '/shop', label: t('navigation.shop') },
+    { to: '/categories', label: t('header.categoriesTitle') },
+    { to: '/about', label: t('navigation.about') },
+    { to: '/how-it-works', label: t('navigation.howItWorks') },
+    { to: '/contact', label: t('navigation.contact') },
+    { to: '/login', label: t('navigation.account') }
+  ]
 
   useEffect(() => {
-    if (isOpen) {
-      previousActiveElement.current = document.activeElement
-      document.body.style.overflow = 'hidden'
-      panelRef.current?.focus()
-    } else {
-      document.body.style.overflow = ''
-      previousActiveElement.current?.focus()
+    if (!isOpen) return undefined
+
+    const body = document.body
+    const root = document.documentElement
+    const previousActiveElement = document.activeElement
+    const scrollY = window.scrollY
+    const originalBodyStyles = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
     }
+    const originalRootOverflow = root.style.overflow
+
+    body.style.position = 'fixed'
+    body.style.top = `-${scrollY}px`
+    body.style.left = '0'
+    body.style.right = '0'
+    body.style.width = '100%'
+    body.style.overflow = 'hidden'
+    root.style.overflow = 'hidden'
+    panelRef.current?.focus()
 
     return () => {
-      document.body.style.overflow = ''
+      Object.assign(body.style, originalBodyStyles)
+      root.style.overflow = originalRootOverflow
+      if (window.scrollY !== scrollY) window.scrollTo(0, scrollY)
+      if (previousActiveElement instanceof HTMLElement && previousActiveElement.isConnected) {
+        previousActiveElement.focus()
+      }
     }
   }, [isOpen])
 
@@ -84,7 +115,7 @@ export default function MobileNavigation({ isOpen, onClose }) {
 
   if (!isOpen) return null
 
-  return (
+  return createPortal((
     <>
       <div
         className="mobile-nav-overlay"
@@ -97,29 +128,28 @@ export default function MobileNavigation({ isOpen, onClose }) {
         className="mobile-nav-panel"
         role="dialog"
         aria-modal="true"
-        aria-label="Navigation menu"
+        aria-label={t('header.navigationMenu')}
         tabIndex={-1}
       >
         <div className="mobile-nav-header">
-          <span className="mobile-nav-title">Navigation</span>
+          <span className="mobile-nav-title">{t('header.navigationTitle')}</span>
           <button
             type="button"
             className="mobile-nav-close"
             onClick={onClose}
-            aria-label="Close navigation menu"
+            aria-label={t('header.closeNavigationMenu')}
           >
             <X size={24} aria-hidden="true" />
           </button>
         </div>
 
-        <nav className="mobile-nav-content" aria-label="Mobile navigation">
-          <ul className="mobile-nav-list" role="menu">
+        <nav className="mobile-nav-content" aria-label={t('header.mobileNavigation')}>
+          <ul className="mobile-nav-list">
             {mobileNavItems.map((item) => (
-              <li key={item.to} role="none">
+              <li key={item.to}>
                 <Link
                   to={item.to}
                   className="mobile-nav-link"
-                  role="menuitem"
                   onClick={onClose}
                 >
                   {item.label}
@@ -131,8 +161,8 @@ export default function MobileNavigation({ isOpen, onClose }) {
 
           <div className="mobile-nav-divider" role="separator" />
 
-          <div className="mobile-nav-categories" role="navigation" aria-label="Product categories">
-            <h3 className="mobile-nav-section-title">Categories</h3>
+          <div className="mobile-nav-categories" role="navigation" aria-label={t('header.productCategories')}>
+            <h3 className="mobile-nav-section-title">{t('header.categoriesTitle')}</h3>
             <ul className="mobile-category-list" role="list">
               {categories.map((category) => (
                 <li key={category.id}>
@@ -141,9 +171,9 @@ export default function MobileNavigation({ isOpen, onClose }) {
                   className="mobile-category-link"
                   onClick={onClose}
                 >
-                    {category.name}
-                    <ChevronRight size={16} className="mobile-category-chevron" aria-hidden="true" />
-                  </Link>
+                  {category.name}
+                  <ChevronRight size={16} className="mobile-category-chevron" aria-hidden="true" />
+                </Link>
                 </li>
               ))}
             </ul>
@@ -151,5 +181,5 @@ export default function MobileNavigation({ isOpen, onClose }) {
         </nav>
       </aside>
     </>
-  )
+  ), document.body)
 }

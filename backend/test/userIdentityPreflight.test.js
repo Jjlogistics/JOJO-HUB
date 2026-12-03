@@ -14,7 +14,6 @@ test('legacy users missing optional identity fields pass preflight', () => {
 
   assert.equal(report.totalRecords, 2)
   assert.equal(report.missing.emailNormalized, 2)
-  assert.equal(report.missing.firebaseUid, 2)
   assert.deepEqual(report.blockingRecordIds, [])
 })
 
@@ -30,14 +29,13 @@ test('preflight detects duplicate and case-insensitive email collisions', () => 
   assert.deepEqual(report.blockingRecordIds.sort(), ['one', 'two'])
 })
 
-test('preflight detects duplicate normalized emails and Firebase UIDs', () => {
+test('preflight detects duplicate normalized emails', () => {
   const report = auditUserIdentityDocuments([
-    { _id: 'one', email: 'one@example.com', emailNormalized: 'shared@example.com', firebaseUid: 'uid-1' },
-    { _id: 'two', email: 'two@example.com', emailNormalized: 'shared@example.com', firebaseUid: 'uid-1' },
+    { _id: 'one', email: 'one@example.com', emailNormalized: 'shared@example.com' },
+    { _id: 'two', email: 'two@example.com', emailNormalized: 'shared@example.com' },
   ])
 
   assert.equal(report.duplicates.emailNormalized.length, 1)
-  assert.equal(report.duplicates.firebaseUid.length, 1)
   assert.equal(report.mismatchedEmailNormalized.count, 2)
   assert.equal(report.invalid.length, 2)
 })
@@ -46,24 +44,13 @@ test('preflight detects null, empty and invalid identity values', () => {
   const report = auditUserIdentityDocuments([
     { _id: 'null-email', email: null },
     { _id: 'empty-normalized', email: 'valid@example.com', emailNormalized: '' },
-    { _id: 'empty-uid', email: 'other@example.com', firebaseUid: ' ' },
+    { _id: 'empty-normalized-2', email: 'other@example.com', emailNormalized: ' ' },
   ])
 
   assert.equal(report.nullValues.email, 1)
-  assert.equal(report.emptyValues.emailNormalized, 1)
-  assert.equal(report.emptyValues.firebaseUid, 1)
+  assert.equal(report.emptyValues.emailNormalized, 2)
   assert.equal(report.invalid.length, 3)
-  assert.deepEqual(report.blockingRecordIds.sort(), ['empty-normalized', 'empty-uid', 'null-email'])
-})
-
-test('preflight detects conflicting email and UID associations', () => {
-  const report = auditUserIdentityDocuments([
-    { _id: 'one', email: 'same@example.com', emailNormalized: 'same@example.com', firebaseUid: 'uid-1' },
-    { _id: 'two', email: 'same@example.com', emailNormalized: 'same@example.com', firebaseUid: 'uid-2' },
-  ])
-
-  assert.equal(report.associationConflicts.count, 1)
-  assert.deepEqual(report.associationConflicts.recordIds.sort(), ['one', 'two'])
+  assert.deepEqual(report.blockingRecordIds.sort(), ['empty-normalized', 'empty-normalized-2', 'null-email'])
 })
 
 test('collection preflight stops initialization callers on conflicts', async () => {

@@ -18,6 +18,8 @@ export const CURRENCY_OPTION_LABELS = {
   EUR: 'EUR — euro',
 }
 
+export const DEFAULT_DISPLAY_CURRENCY = 'USD'
+
 // Rates older than this are still usable for conversion
 // but are flagged as possibly out of date.
 export const RATE_STALENESS_MS = 24 * 60 * 60 * 1000
@@ -36,8 +38,12 @@ export function isSupportedCurrency(currency) {
   return DISPLAY_CURRENCIES.includes(currency)
 }
 
-export function normalizeCurrency(currency) {
-  return isSupportedCurrency(currency) ? currency : BASE_CURRENCY
+export function normalizeCurrency(currency, fallback = BASE_CURRENCY) {
+  return isSupportedCurrency(currency) ? currency : fallback
+}
+
+export function normalizeDisplayCurrency(currency) {
+  return normalizeCurrency(currency, DEFAULT_DISPLAY_CURRENCY)
 }
 
 function rateFor(currency, rates) {

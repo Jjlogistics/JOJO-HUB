@@ -97,6 +97,15 @@ export async function pingDatabase() {
   return true
 }
 
+export async function checkDatabaseAccess() {
+  if (!client) throw new Error('Database not connected')
+  await db.command({ ping: 1 })
+  for (const collectionName of ['users', 'products', 'categories']) {
+    await db.collection(collectionName).findOne({}, { projection: { _id: 1 } })
+  }
+  return true
+}
+
 const envDefaultMaxPoolSize = 10
 const envDefaultMinPoolSize = 0
 const envDefaultMaxIdleTimeMS = 30000

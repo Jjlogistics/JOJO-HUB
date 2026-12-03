@@ -38,14 +38,29 @@ export function validatePassword(password, field = 'Password') {
 
 export function validateRegisterInput(input) {
   requireObject(input, 'Registration data')
-  rejectUnexpectedFields(input, new Set(['email', 'password', 'name']), 'Registration data')
+  rejectUnexpectedFields(input, new Set([
+    'email', 'password', 'name', 'firstName', 'lastName', 'country', 'phone',
+  ]), 'Registration data')
   const email = normalizeEmail(input.email)
   if (!email.valid) throw new AuthValidationError(email.error.message, email.error.code)
   validatePassword(input.password)
   if (input.name !== undefined && (typeof input.name !== 'string' || input.name.trim().length > NAME_MAX_LENGTH)) {
     throw new AuthValidationError(`Name must be at most ${NAME_MAX_LENGTH} characters.`)
   }
-  return { ...input, email: email.email, emailNormalized: email.emailNormalized }
+  const profile = {}
+  for (const field of ['firstName', 'lastName', 'country', 'phone']) {
+    if (input[field] === undefined) continue
+    if (typeof input[field] !== 'string') {
+      throw new AuthValidationError(`${field} must be a string.`)
+    }
+    const value = input[field].trim()
+    const maxLength = field === 'phone' ? 32 : NAME_MAX_LENGTH
+    if (value.length > maxLength) {
+      throw new AuthValidationError(`${field} must be at most ${maxLength} characters.`)
+    }
+    profile[field] = value
+  }
+  return { ...input, ...profile, email: email.email, emailNormalized: email.emailNormalized }
 }
 
 export function validateLoginInput(input) {
@@ -61,11 +76,28 @@ export function validateLoginInput(input) {
 
 export function validateProfileUpdate(input) {
   requireObject(input, 'Profile data')
-  rejectUnexpectedFields(input, new Set(['name']), 'Profile data')
-  if (typeof input.name !== 'string' || input.name.trim().length === 0 || input.name.trim().length > NAME_MAX_LENGTH) {
-    throw new AuthValidationError(`Name must be between 1 and ${NAME_MAX_LENGTH} characters.`)
+  const allowedFields = new Set(['name', 'firstName', 'lastName', 'country', 'phone', 'preferredCurrency'])
+  rejectUnexpectedFields(input, allowedFields, 'Profile data')
+  const result = {}
+  for (const field of allowedFields) {
+    if (input[field] === undefined) continue
+    if (typeof input[field] !== 'string') {
+      throw new AuthValidationError(`${field} must be a string of at most ${NAME_MAX_LENGTH} characters.`)
+    }
+    const value = input[field].trim()
+    if (value.length > NAME_MAX_LENGTH || (field === 'name' && value.length === 0)) {
+      throw new AuthValidationError(
+        field === 'name'
+          ? `Name must be a non-empty string of at most ${NAME_MAX_LENGTH} characters.`
+          : `${field} must be a string of at most ${NAME_MAX_LENGTH} characters.`,
+      )
+    }
+    result[field] = value
   }
-  return { name: input.name.trim() }
+  if (Object.keys(result).length === 0) {
+    throw new AuthValidationError('At least one profile field is required.')
+  }
+  return result
 }
 
 export function validatePasswordChange(currentPassword, newPassword) {

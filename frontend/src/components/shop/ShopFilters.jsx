@@ -1,12 +1,9 @@
 import { useId, useState } from 'react'
 import { RotateCcw } from 'lucide-react'
-import { categories } from '../../data/categories'
+import { categories as staticCategories } from '../../data/categories'
 import { BASE_CURRENCY } from '../../utils/currency'
-import { products } from '../../data/products'
-
-const availableCategories = categories.filter((category) =>
-  products.some((product) => product.categorySlug === category.slug),
-)
+import { useCatalogSnapshot } from '../../data/products'
+import { useTranslation } from 'react-i18next'
 
 export default function ShopFilters({
   category,
@@ -23,6 +20,13 @@ export default function ShopFilters({
   onClear,
   showAvailability = true,
 }) {
+  const { t } = useTranslation()
+  const catalog = useCatalogSnapshot()
+  const products = catalog.products
+  const categories = catalog.source === 'mongo-api' ? catalog.categories : staticCategories
+  const availableCategories = categories.filter((category) =>
+    products.some((product) => product.categorySlug === category.slug),
+  )
   const uid = useId()
   const [minDraft, setMinDraft] = useState(minPrice)
   const [maxDraft, setMaxDraft] = useState(maxPrice)
@@ -40,13 +44,13 @@ export default function ShopFilters({
 
   function validatePrice(minValue, maxValue) {
     if (minValue !== '' && (Number.isNaN(Number(minValue)) || Number(minValue) < 0)) {
-      return 'Minimum price must be a number of 0 or more.'
+      return t('shop.minimumPriceInvalid')
     }
     if (maxValue !== '' && (Number.isNaN(Number(maxValue)) || Number(maxValue) < 0)) {
-      return 'Maximum price must be a number of 0 or more.'
+      return t('shop.maximumPriceInvalid')
     }
     if (minValue !== '' && maxValue !== '' && Number(minValue) > Number(maxValue)) {
-      return 'Minimum price must be less than or equal to maximum price.'
+      return t('shop.priceRangeInvalid')
     }
     return ''
   }
@@ -68,7 +72,7 @@ export default function ShopFilters({
   return (
     <form className="shop-filters" onSubmit={(e) => e.preventDefault()}>
       <fieldset className="shop-filter-group">
-        <legend className="shop-filter-legend">Category</legend>
+        <legend className="shop-filter-legend">{t('shop.category')}</legend>
         <ul className="shop-filter-list" role="list">
           <li className="shop-filter-item">
             <label className="shop-filter-option">
@@ -79,7 +83,7 @@ export default function ShopFilters({
                 checked={category === ''}
                 onChange={() => onCategoryChange('')}
               />
-              <span>All Products</span>
+              <span>{t('shop.allProducts')}</span>
             </label>
           </li>
           {availableCategories.map((cat) => (
@@ -92,7 +96,7 @@ export default function ShopFilters({
                   checked={category === cat.slug}
                   onChange={() => onCategoryChange(cat.slug)}
                 />
-                <span>{cat.name}</span>
+                <span>{t(`shop.categories.${cat.slug}`, { defaultValue: cat.name })}</span>
               </label>
             </li>
           ))}
@@ -101,7 +105,7 @@ export default function ShopFilters({
 
       {selectedCategory && subcategories.length > 0 && (
         <fieldset className="shop-filter-group">
-          <legend className="shop-filter-legend">Subcategory</legend>
+          <legend className="shop-filter-legend">{t('shop.subcategory')}</legend>
           <ul className="shop-filter-list" role="list">
             <li className="shop-filter-item">
               <label className="shop-filter-option">
@@ -112,7 +116,9 @@ export default function ShopFilters({
                   checked={subcategory === ''}
                   onChange={() => onSubcategoryChange('')}
                 />
-                <span>All {selectedCategory.name} subcategories</span>
+                <span>{t('shop.allSubcategories', {
+                  category: t(`shop.categories.${selectedCategory.slug}`, { defaultValue: selectedCategory.name }),
+                })}</span>
               </label>
             </li>
             {subcategories.map((sub) => (
@@ -135,11 +141,11 @@ export default function ShopFilters({
 
       <fieldset className="shop-filter-group">
         <legend className="shop-filter-legend">
-          Price ({priceCurrency})
+          {t('shop.price', { currency: priceCurrency })}
         </legend>
         <div className="shop-price-inputs">
           <div className="shop-price-field">
-            <label htmlFor={`${uid}-min-price`}>Min</label>
+            <label htmlFor={`${uid}-min-price`}>{t('shop.min')}</label>
             <input
               id={`${uid}-min-price`}
               type="number"
@@ -156,14 +162,14 @@ export default function ShopFilters({
           </div>
           <span className="shop-price-separator" aria-hidden="true">–</span>
           <div className="shop-price-field">
-            <label htmlFor={`${uid}-max-price`}>Max</label>
+            <label htmlFor={`${uid}-max-price`}>{t('shop.max')}</label>
             <input
               id={`${uid}-max-price`}
               type="number"
               inputMode="decimal"
               min="0"
               step="0.01"
-              placeholder="Any"
+              placeholder={t('shop.any')}
               className="input shop-price-input"
               value={maxDraft}
               onChange={(e) => handlePriceChange('max', e.target.value)}
@@ -180,7 +186,7 @@ export default function ShopFilters({
        </fieldset>
 
       {showAvailability && <fieldset className="shop-filter-group">
-        <legend className="shop-filter-legend">Availability</legend>
+        <legend className="shop-filter-legend">{t('shop.availability')}</legend>
         <ul className="shop-filter-list" role="list">
           <li className="shop-filter-item">
             <label className="shop-filter-option">
@@ -191,7 +197,7 @@ export default function ShopFilters({
                 checked={availability === ''}
                 onChange={() => onAvailabilityChange('')}
               />
-              <span>All products</span>
+              <span>{t('shop.allProductsLower')}</span>
             </label>
           </li>
           <li className="shop-filter-item">
@@ -203,19 +209,19 @@ export default function ShopFilters({
                 checked={availability === 'in-stock'}
                 onChange={() => onAvailabilityChange('in-stock')}
               />
-              <span>In stock</span>
+              <span>{t('shop.inStock')}</span>
             </label>
           </li>
         </ul>
         <p className="shop-filter-note">
-          In-stock status reflects local catalog availability and does not by itself confirm shipping eligibility to your destination.
+          {t('shop.stockNotice')}
         </p>
       </fieldset>}
 
       {hasActiveFilters && (
         <button type="button" className="btn btn-ghost shop-clear-filters" onClick={onClear}>
           <RotateCcw size={16} aria-hidden="true" />
-          Clear all filters
+          {t('shop.clearAllFilters')}
         </button>
       )}
     </form>

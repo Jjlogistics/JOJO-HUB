@@ -1,15 +1,17 @@
 import { CheckCircle2, MapPin } from 'lucide-react'
 import { getCountryByCode } from '../../data/countries'
+import { useTranslation } from 'react-i18next'
 
 export default function SavedAddressPicker({
   addresses,
   selectedAddressId,
   onSelectAddress,
 }) {
+  const { t } = useTranslation()
   return (
     <fieldset className="checkout-address-picker">
       <legend className="checkout-address-picker-legend">
-        Delivery address
+        {t('checkout.deliveryAddress')}
       </legend>
 
       <div className="checkout-address-options">
@@ -27,10 +29,10 @@ export default function SavedAddressPicker({
           <span className="checkout-address-option-content">
             <span className="checkout-address-option-label">
               <MapPin size={15} aria-hidden="true" />
-              Enter a new address
+              {t('checkout.enterNewAddress')}
             </span>
             <span className="checkout-address-option-note">
-              Type a different delivery address for this order.
+              {t('checkout.differentDeliveryAddress')}
             </span>
           </span>
         </label>
@@ -66,7 +68,7 @@ export default function SavedAddressPicker({
                   {address.label}
                   {address.isDefault && (
                     <span className="checkout-address-default-badge">
-                      Default
+                      {t('checkout.defaultAddress')}
                     </span>
                   )}
                   {isSelected && (

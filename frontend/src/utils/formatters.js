@@ -1,5 +1,7 @@
+import i18n from '../i18n'
+
 export function formatPrice(amount, currency = 'USD') {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(i18n.language, {
     style: 'currency',
     currency,
   }).format(amount)
@@ -12,8 +14,9 @@ export function countWords(text) {
 }
 
 export function formatPersonalizationLabel(key) {
-  const labels = { senderName: 'Sender', giftNote: 'Note' }
-  if (labels[key]) return labels[key]
+  const labels = { senderName: 'product.senderName', giftNote: 'product.giftNote' }
+  const keyLabel = labels[key]
+  if (keyLabel) return i18n.t(keyLabel)
   return key
     .replace(/([a-z\d])([A-Z])/g, '$1 $2')
     .replace(/[-_.]+/g, ' ')

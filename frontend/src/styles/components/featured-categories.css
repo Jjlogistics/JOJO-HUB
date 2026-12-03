@@ -83,6 +83,18 @@
   background: var(--color-surface-muted);
 }
 
+.category-card-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--transition-slow) ease;
+}
+
+.category-card:hover .category-card-image {
+  transform: scale(1.04);
+}
+
 .category-placeholder {
   position: absolute;
   inset: 0;
@@ -98,9 +110,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .category-card-image,
   .category-placeholder {
     transition: none;
   }
+  .category-card:hover .category-card-image,
   .category-card:hover .category-placeholder {
     transform: none;
   }

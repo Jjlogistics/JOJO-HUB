@@ -10,10 +10,25 @@ import { developmentProducts } from './developmentProducts'
 import { verifiedProducts } from './verifiedProducts'
 
 describe('catalog status and pricing', () => {
+  const verifiedPrice = {
+    status: 'verified',
+    sourceRef: 'operator-reviewed-price-source',
+    verificationMethod: 'admin-attestation-v1',
+    verifiedBy: 'catalog-admin',
+    verifiedAt: '2026-10-01T00:00:00.000Z',
+  }
+  const verifiedAvailability = {
+    status: 'verified',
+    sourceRef: 'operator-reviewed-availability-source',
+    verificationMethod: 'admin-attestation-v1',
+    verifiedBy: 'catalog-admin',
+    verifiedAt: '2026-10-01T00:00:00.000Z',
+  }
+
   it('keeps development sample prices separate from verified records', () => {
     const sampleProduct = developmentProducts[0]
 
-    expect(sampleProduct.samplePrice).toEqual({ amount: 49.99, currency: 'USD' })
+    expect(sampleProduct.samplePrice).toEqual({ amount: 89.00, currency: 'USD' })
     expect(sampleProduct.pricing).toMatchObject({
       baseCurrency: 'NGN',
       basePriceNgn: null,
@@ -37,7 +52,7 @@ describe('catalog status and pricing', () => {
     const sampleProduct = developmentProducts[0]
 
     expect(getCatalogPrice(sampleProduct, {}, 'development')).toEqual({
-      amount: 49.99,
+      amount: 89.00,
       currency: 'USD',
       isSample: true,
     })
@@ -50,34 +65,20 @@ describe('catalog status and pricing', () => {
     const verified = [{
       id: 'verified',
       status: 'published',
-      pricing: {
-        baseCurrency: 'NGN',
-        basePriceNgn: 12000,
-        status: 'verified',
-        lastConfirmedAt: '2026-10-01T00:00:00.000Z',
-      },
-      inventory: {
-        status: 'in-stock',
-        source: 'verified-stock-check',
-        lastCheckedAt: '2026-10-01T00:00:00.000Z',
-      },
+      baseCurrency: 'NGN', priceKobo: 1200000, priceVerification: verifiedPrice,
+      availability: verifiedAvailability, inventory: { trackingMode: 'tracked', quantity: 4 },
     }]
     const draft = { ...verified[0], id: 'draft', status: 'draft' }
     const missingAvailability = { ...verified[0], id: 'unknown-inventory', inventory: { status: 'unverified' } }
 
     expect(selectCatalog('production', development, [...unverified, ...verified, draft, missingAvailability])).toEqual(verified)
     expect(selectCatalog('development', development, verified)).toBe(development)
+    expect(selectCatalog('staging', development, verified)).toEqual([])
   })
 
   it('requires verified NGN pricing and a confirmation timestamp in production', () => {
     const product = {
-      pricing: {
-        baseCurrency: 'NGN',
-        basePriceNgn: 25000,
-        status: 'verified',
-        lastConfirmedAt: '2026-10-01T00:00:00.000Z',
-        variantPricesNgn: {},
-      },
+      baseCurrency: 'NGN', priceKobo: 2500000, priceVerification: verifiedPrice,
     }
 
     expect(getCatalogPrice(product, {}, 'production')).toEqual({
@@ -86,28 +87,22 @@ describe('catalog status and pricing', () => {
       isSample: false,
     })
     expect(
-      getCatalogPrice({ ...product, pricing: { ...product.pricing, baseCurrency: 'USD' } }, {}, 'production'),
+      getCatalogPrice({ ...product, baseCurrency: 'USD' }, {}, 'production'),
     ).toBeNull()
     expect(
-      getCatalogPrice({ ...product, pricing: { ...product.pricing, lastConfirmedAt: null } }, {}, 'production'),
+      getCatalogPrice({ ...product, priceVerification: { ...verifiedPrice, verifiedAt: null } }, {}, 'production'),
     ).toBeNull()
   })
 
   it('resolves explicit variant-specific NGN prices without guessing', () => {
     const product = {
-      pricing: {
-        baseCurrency: 'NGN',
-        basePriceNgn: 30000,
-        status: 'verified',
-        lastConfirmedAt: '2026-10-01T00:00:00.000Z',
-        variantPricesNgn: { 'Size=large': 36000 },
-      },
+      baseCurrency: 'NGN', priceKobo: 3000000, priceVerification: verifiedPrice,
       variants: [
         {
           name: 'Size',
           options: [
-            { id: 'small', label: 'Small' },
-            { id: 'large', label: 'Large' },
+            { id: 'small', label: 'Small', status: 'active' },
+            { id: 'large', label: 'Large', status: 'active', priceOverrideKobo: 3600000, priceVerification: verifiedPrice },
           ],
         },
       ],
@@ -122,20 +117,37 @@ describe('catalog status and pricing', () => {
   })
 
   it('only exposes inventory status with a source and confirmation timestamp', () => {
-    const verified = {
-      inventory: {
-        status: 'in-stock',
-        source: 'supplier-feed',
-        lastCheckedAt: '2026-10-01T00:00:00.000Z',
-      },
-    }
+    const verified = { availability: verifiedAvailability, inventory: { trackingMode: 'tracked', quantity: 2 } }
     expect(getCatalogAvailability(verified, 'production')).toEqual({
       status: 'in-stock',
-      lastCheckedAt: '2026-10-01T00:00:00.000Z',
+      verifiedAt: '2026-10-01T00:00:00.000Z',
     })
     expect(
-      getCatalogAvailability({ inventory: { status: 'in-stock' } }, 'production'),
+      getCatalogAvailability({ inventory: { trackingMode: 'untracked', quantity: null }, availability: verifiedAvailability }, 'production'),
     ).toBeNull()
     expect(getCatalogAvailability(verified, 'development')).toBeNull()
+  })
+
+  it('uses the selected server-schema option price in integer kobo', () => {
+    const product = {
+      baseCurrency: 'NGN', priceKobo: 3000000, priceVerification: verifiedPrice,
+      variants: [{
+        id: 'size',
+        name: 'Size',
+        options: [{
+          id: 'large',
+          label: 'Large',
+          status: 'active',
+          priceOverrideKobo: 3600000,
+          priceVerification: verifiedPrice,
+        }],
+      }],
+    }
+
+    expect(getCatalogPrice(product, { Size: 'large' }, 'production')).toEqual({
+      amount: 36000,
+      currency: 'NGN',
+      isSample: false,
+    })
   })
 })

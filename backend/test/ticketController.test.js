@@ -47,13 +47,13 @@ function stubTicketService(overrides = {}) {
   }
 }
 
-function firebaseIdentity(uid = 'firebase-uid-1', email = 'customer@example.com') {
-  return { firebaseIdentity: { uid, email } }
+function customerIdentity(uid = 'customer-1', email = 'customer@example.com') {
+  return { user: { id: uid, email } }
 }
 
 const VALID_TICKET_ID = '000000000000000000000001'
 
-test('create ticket requires firebase authentication', async () => {
+test('create ticket requires customer authentication', async () => {
   const service = stubTicketService()
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
@@ -74,13 +74,13 @@ test('create ticket returns created ticket for valid input', async () => {
     customerName: 'Test Customer',
   }
   await controller.create(
-    { ...firebaseIdentity(), query: {}, body },
+    { ...customerIdentity(), query: {}, body },
     res,
   )
   assert.equal(res.statusCode, 201)
   assert.equal(res.body.data.id, 'ticket-1')
   assert.equal(service.calls[0].method, 'createTicket')
-  assert.equal(service.calls[0].input.customerId, 'firebase-uid-1')
+  assert.equal(service.calls[0].input.customerId, 'customer-1')
 })
 
 test('list tickets requires authentication', async () => {
@@ -102,12 +102,12 @@ test('list tickets returns customer tickets with pagination', async () => {
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
   await controller.list(
-    { ...firebaseIdentity(), query: { page: '1', limit: '20' } },
+    { ...customerIdentity(), query: { page: '1', limit: '20' } },
     res,
   )
   assert.equal(res.statusCode, 200)
   assert.equal(res.body.data.length, 1)
-  assert.equal(service.calls[0].customerId, 'firebase-uid-1')
+  assert.equal(service.calls[0].customerId, 'customer-1')
 })
 
 test('get ticket rejects invalid ticket id', async () => {
@@ -115,7 +115,7 @@ test('get ticket rejects invalid ticket id', async () => {
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
   await controller.get(
-    { ...firebaseIdentity(), params: { ticketId: 'not-an-objectid' } },
+    { ...customerIdentity(), params: { ticketId: 'not-an-objectid' } },
     res,
   )
   assert.equal(res.statusCode, 400)
@@ -127,7 +127,7 @@ test('get ticket returns 404 when ticket not found for customer', async () => {
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
   await controller.get(
-    { ...firebaseIdentity(), params: { ticketId: VALID_TICKET_ID } },
+    { ...customerIdentity(), params: { ticketId: VALID_TICKET_ID } },
     res,
   )
   assert.equal(res.statusCode, 404)
@@ -146,12 +146,12 @@ test('get ticket returns the customer ticket and enforces ownership', async () =
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
   await controller.get(
-    { ...firebaseIdentity(), params: { ticketId: VALID_TICKET_ID } },
+    { ...customerIdentity(), params: { ticketId: VALID_TICKET_ID } },
     res,
   )
   assert.equal(res.statusCode, 200)
   assert.equal(res.body.data.id, 'ticket-1')
-  assert.equal(service.calls[0].customerId, 'firebase-uid-1')
+  assert.equal(service.calls[0].customerId, 'customer-1')
 })
 
 test('reply requires authentication', async () => {
@@ -167,7 +167,7 @@ test('reply rejects invalid ticket id', async () => {
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
   await controller.reply(
-    { ...firebaseIdentity(), params: { ticketId: 'bad' }, body: { message: 'hi' } },
+    { ...customerIdentity(), params: { ticketId: 'bad' }, body: { message: 'hi' } },
     res,
   )
   assert.equal(res.statusCode, 400)
@@ -179,7 +179,7 @@ test('reply returns 404 when ticket not found for customer', async () => {
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
   await controller.reply(
-    { ...firebaseIdentity(), params: { ticketId: VALID_TICKET_ID }, body: { message: 'hi' } },
+    { ...customerIdentity(), params: { ticketId: VALID_TICKET_ID }, body: { message: 'hi' } },
     res,
   )
   assert.equal(res.statusCode, 404)
@@ -193,10 +193,10 @@ test('reply creates a customer message', async () => {
   const controller = createTicketController({ ticketService: service })
   const res = mockResponse()
   await controller.reply(
-    { ...firebaseIdentity(), params: { ticketId: VALID_TICKET_ID }, body: { message: 'hi' } },
+    { ...customerIdentity(), params: { ticketId: VALID_TICKET_ID }, body: { message: 'hi' } },
     res,
   )
   assert.equal(res.statusCode, 201)
   assert.equal(res.body.data.senderType, 'customer')
-  assert.equal(service.calls[0].customerId, 'firebase-uid-1')
+  assert.equal(service.calls[0].customerId, 'customer-1')
 })

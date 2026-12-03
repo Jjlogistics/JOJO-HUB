@@ -6,6 +6,7 @@ import {
   createClient,
   generateIdentity,
   startBackend,
+  verifyTestEmail,
 } from '../authHarness.js'
 
 const createdEmails = []
@@ -53,6 +54,7 @@ test('Express HTTP: registration and login issue cookies and protected profile a
     })
     assert.equal(registration.status, 201, `registration failed: ${JSON.stringify(registration.body)}`)
     assert.equal(registration.body.user.email, identity.email)
+    await verifyTestEmail(backend, client, identity.email)
 
     const login = await client.request('/api/auth/login', {
       method: 'POST',
@@ -98,6 +100,7 @@ test('Express HTTP: missing Origin and invalid CSRF token are rejected', async (
       body: JSON.stringify({ email: identity.email, password: TEST_PASSWORD, name: identity.name }),
     })
     assert.equal(validRegistration.status, 201, `registration failed: ${JSON.stringify(validRegistration.body)}`)
+    await verifyTestEmail(backend, client, identity.email)
 
     const login = await client.request('/api/auth/login', {
       method: 'POST',

@@ -68,11 +68,11 @@ function createFakeOrderRepository(orders) {
 }
 
 function customerReq(uid, extra = {}) {
-  return { firebaseIdentity: { uid }, body: {}, query: {}, params: {}, ...extra }
+  return { user: { id: uid }, body: {}, query: {}, params: {}, ...extra }
 }
 
-const CUSTOMER = 'firebase-customer-1'
-const OTHER_CUSTOMER = 'firebase-customer-2'
+const CUSTOMER = 'customer-1'
+const OTHER_CUSTOMER = 'customer-2'
 
 function deliveredOrder(overrides = {}) {
   return {
