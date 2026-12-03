@@ -53,8 +53,9 @@ import { createAdminAuthMiddleware } from './middleware/rbacMiddleware.js'
 import { createAuthMiddleware } from './middleware/authMiddleware.js'
 
 const env = loadEnv()
-const corsOrigin = env.CORS_ORIGIN ||
-  (env.NODE_ENV === 'development' ? 'http://localhost:5173' : undefined)
+const corsOrigins = env.CORS_ORIGIN
+  .split(',')
+  .map((origin) => new URL(origin.trim()).origin)
 
 const app = express()
 
@@ -224,14 +225,14 @@ const adminAuth = createAdminAuthMiddleware(env.JWT_SECRET)
 
 app.use(helmet())
 app.use(cors({
-  origin: corsOrigin ? corsOrigin.split(',') : true,
+  origin: corsOrigins,
   credentials: true,
 }))
 app.use(cookieParser())
 app.use(express.json({ limit: '1mb' }))
 
 app.use('/api', healthRoutes)
-app.use(createCsrfMiddleware(corsOrigin))
+app.use(createCsrfMiddleware(corsOrigins.join(',')))
 app.get('/api/csrf-token', issueCsrfToken)
 
 export { app, env }

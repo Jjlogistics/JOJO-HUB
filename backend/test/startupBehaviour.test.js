@@ -15,6 +15,7 @@ const BASE_ENV = {
   JWT_REFRESH_SECRET: 'test-refresh-secret-0123456789abcdef',
   MONGODB_URI: 'mongodb://u:p@host.invalid/app',
   MONGODB_DATABASE: 'app',
+  CORS_ORIGIN: 'http://localhost:5173',
 }
 
 function runIsolated(script, extraEnv) {
@@ -84,7 +85,7 @@ test('test-mode startup continues in degraded mode when the database is unavaila
   assert.equal(result.status, 0, result.stderr || result.stdout)
 })
 
-test('development startup accepts signup origin when CORS_ORIGIN is unset', () => {
+test('development startup uses the configured CORS origin', () => {
   const result = runIsolated(`
     ${WORKING_DRIVER}
     const mod = await import('./src/index.js')
@@ -104,10 +105,22 @@ test('development startup accepts signup origin when CORS_ORIGIN is unset', () =
       console.error('SIGNUP DID NOT REACH REGISTRATION HANDLER', response.status, JSON.stringify(body))
       process.exit(1)
     }
+    const disallowed = await fetch('http://127.0.0.1:' + port + '/api/auth/register', {
+      method: 'POST',
+      headers: {
+        origin: 'https://unauthorized.example.invalid',
+        'content-type': 'application/json',
+      },
+      body: '{}',
+    })
+    if (disallowed.status !== 403) {
+      console.error('UNCONFIGURED ORIGIN WAS ACCEPTED', disallowed.status)
+      process.exit(1)
+    }
     await new Promise((resolve) => server.close(resolve))
     console.log('SIGNUP ORIGIN ACCEPTED')
     process.exit(0)
-  `, { NODE_ENV: 'development', CORS_ORIGIN: '' })
+  `, { NODE_ENV: 'development', CORS_ORIGIN: 'http://localhost:5173' })
   assert.equal(result.status, 0, result.stderr || result.stdout)
   assert.match(result.stdout, /SIGNUP ORIGIN ACCEPTED/)
 })

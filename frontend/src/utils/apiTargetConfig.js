@@ -8,18 +8,23 @@ function isLocalApiHost(hostname) {
 }
 
 export function assertProductionApiBaseUrl(viteMode, apiBaseUrl) {
-  if (viteMode !== 'production' || typeof apiBaseUrl !== 'string' || !apiBaseUrl.trim()) {
-    return
+  if (viteMode !== 'production') return
+  if (typeof apiBaseUrl !== 'string' || !apiBaseUrl.trim()) {
+    throw new Error('Production builds require VITE_API_BASE_URL to point to the backend.')
   }
 
   let target
   try {
     target = new URL(apiBaseUrl.trim())
   } catch {
-    return
+    throw new Error('VITE_API_BASE_URL must be an absolute HTTP(S) backend URL.')
   }
 
-  if ((target.protocol === 'http:' || target.protocol === 'https:') && isLocalApiHost(target.hostname)) {
+  if (!['http:', 'https:'].includes(target.protocol) ||
+    target.username || target.password || target.pathname !== '/' || target.search || target.hash) {
+    throw new Error('VITE_API_BASE_URL must be an HTTP(S) backend origin without credentials, path, query, or fragment.')
+  }
+  if (isLocalApiHost(target.hostname)) {
     throw new Error('Production builds cannot target a local API endpoint.')
   }
 }

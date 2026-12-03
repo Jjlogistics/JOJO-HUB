@@ -12,8 +12,11 @@ export default defineConfig(({ mode, command }) => {
   const isTest = mode === 'test' || command === 'test'
   const frontendEnv = loadEnv(mode, projectRoot, 'VITE_')
   const catalogMode = frontendEnv.VITE_CATALOG_MODE
-  const apiBaseUrl = frontendEnv.VITE_API_BASE_URL
-  const apiProxyTarget = apiBaseUrl?.trim() || 'http://localhost:5000'
+  const apiBaseUrl = frontendEnv.VITE_API_BASE_URL?.trim()
+  const apiProxyTarget = apiBaseUrl
+  if (!isTest && command === 'serve' && !apiProxyTarget) {
+    throw new Error('VITE_API_BASE_URL must be set to the backend URL before starting the frontend.')
+  }
   assertProductionApiBaseUrl(mode, apiBaseUrl)
   const catalogModule = resolveCatalogModule(
     mode,
@@ -28,10 +31,12 @@ export default defineConfig(({ mode, command }) => {
       : {},
     server: {
       proxy: {
-        '/api': {
-          target: apiProxyTarget,
-          changeOrigin: true,
-        },
+        ...(apiProxyTarget ? {
+          '/api': {
+            target: apiProxyTarget,
+            changeOrigin: true,
+          },
+        } : {}),
       },
     },
     resolve: {

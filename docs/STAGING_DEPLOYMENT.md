@@ -27,7 +27,9 @@ simplest way to satisfy the replica-set requirement without self-hosting.
 - Build command: `npm run build` (runs sitemap then `vite build`).
 - Set `VITE_SITE_URL` to the staging origin so the sitemap is emitted.
 - Set `VITE_API_BASE_URL` to the staging backend API origin (HTTPS). Production
-  builds reject loopback targets.
+  builds require this URL and reject loopback targets.
+- `VITE_API_BASE_URL` is embedded during the Vite build. After changing it in
+  Vercel's environment settings, trigger a new frontend deployment.
 - All `VITE_*` values are public; never place server secrets here.
 
 ## 3. Backend hosting
@@ -37,6 +39,9 @@ simplest way to satisfy the replica-set requirement without self-hosting.
 - Health: `GET /api/health/live` (liveness, always 200 if process is up) and
   `GET /api/health` (readiness, 503 when the database is down). The host should
   use the readiness probe so traffic is not routed while the DB is unavailable.
+- Set `CORS_ORIGIN` in the backend host's environment to the exact frontend
+  origin(s). Render does not automatically load the local `backend/.env`; redeploy
+  the backend after changing the setting.
 - Graceful shutdown: SIGINT/SIGTERM close the HTTP server then the DB client.
 - HTTP timeouts are bounded (keepAlive 61s, headers 65s, request 120s).
 
@@ -115,6 +120,10 @@ Test-only: `MONGODB_URI_TEST`, `MONGODB_DATABASE_TEST=jojohub_test`,
 Frontend (see `frontend/.env.example`): public `VITE_API_BASE_URL`,
 `VITE_SITE_URL`, `VITE_CATALOG_MODE`, and any client-side maps/provider keys.
 Do not place server-side credentials in `VITE_*` variables.
+
+`VITE_API_BASE_URL` is the backend URL used by the browser. `CORS_ORIGIN` is a
+comma-separated list of frontend browser origins allowed by the backend; set it
+only in the backend environment, never from a frontend variable.
 
 ## 6. Email verification
 

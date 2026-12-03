@@ -32,7 +32,7 @@ const envSchema = z.object({
   MONGODB_WAIT_QUEUE_TIMEOUT_MS: z.coerce.number().int().nonnegative().default(5000),
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(5000),
-  CORS_ORIGIN: z.string().optional(),
+  CORS_ORIGIN: z.string().trim().min(1, 'CORS_ORIGIN is required'),
   JWT_SECRET: z.string().trim().min(32, 'JWT_SECRET must be at least 32 characters'),
   JWT_REFRESH_SECRET: z.string().trim().min(32, 'JWT_REFRESH_SECRET must be at least 32 characters'),
   EMAIL_HOST: optionalTrimmedString,
@@ -47,19 +47,22 @@ const envSchema = z.object({
   ALIEXPRESS_API_BASE_URL: z.string().url().default('https://api-sg.aliexpress.com'),
   ALIEXPRESS_REDIRECT_URI: optionalUrl,
 }).refine((data) => {
-  if (!data.CORS_ORIGIN) return true
-  const origins = data.CORS_ORIGIN.split(',').map((o) => o.trim()).filter(Boolean)
-  if (origins.length === 0) return false
+  const origins = data.CORS_ORIGIN.split(',').map((origin) => origin.trim())
+  if (origins.length === 0 || origins.some((origin) => !origin)) return false
   for (const origin of origins) {
     try {
-      new URL(origin)
+      const url = new URL(origin)
+      if (!['http:', 'https:'].includes(url.protocol) ||
+        url.username || url.password || url.pathname !== '/' || url.search || url.hash) {
+        return false
+      }
     } catch {
       return false
     }
   }
   return true
 }, {
-  message: 'CORS_ORIGIN must contain valid comma-separated URLs',
+  message: 'CORS_ORIGIN must contain comma-separated HTTP(S) origins without paths',
   path: ['CORS_ORIGIN'],
 }).superRefine((data, ctx) => {
   if (data.JWT_SECRET === data.JWT_REFRESH_SECRET) {

@@ -16,9 +16,16 @@ describe('production API target safety', () => {
     expect(() => assertProductionApiBaseUrl('production', apiBaseUrl)).toThrow(/local API endpoint/i)
   })
 
-  it('allows same-origin and non-local API targets in production', () => {
-    expect(() => assertProductionApiBaseUrl('production', '')).not.toThrow()
-    expect(() => assertProductionApiBaseUrl('production', '/')).not.toThrow()
+  it('requires an absolute non-local backend origin in production', () => {
+    expect(() => assertProductionApiBaseUrl('production', '')).toThrow(/require VITE_API_BASE_URL/i)
+    expect(() => assertProductionApiBaseUrl('production', '/')).toThrow(/absolute HTTP\(S\)/i)
     expect(() => assertProductionApiBaseUrl('production', 'https://api.example.invalid')).not.toThrow()
+  })
+
+  it('rejects API base URLs containing paths or credentials', () => {
+    expect(() => assertProductionApiBaseUrl('production', 'https://api.example.invalid/api'))
+      .toThrow(/without credentials, path/i)
+    expect(() => assertProductionApiBaseUrl('production', 'https://user:pass@api.example.invalid'))
+      .toThrow(/without credentials, path/i)
   })
 })
