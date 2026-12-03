@@ -36,6 +36,9 @@ simplest way to satisfy the replica-set requirement without self-hosting.
 
 - Start command: `npm start` (`node src/index.js`).
 - Port: honours `PORT` (host-injected).
+- The Express app trusts exactly one proxy hop for Render's forwarded client IP;
+  do not replace this with unrestricted `trust proxy: true`. This keeps
+  `express-rate-limit` keyed to the client IP without trusting arbitrary hops.
 - Health: `GET /api/health/live` (liveness, always 200 if process is up) and
   `GET /api/health` (readiness, 503 when the database is down). The host should
   use the readiness probe so traffic is not routed while the DB is unavailable.
@@ -138,6 +141,14 @@ only in the backend environment, never from a frontend variable.
 - Test new registration, unverified login rejection, link expiry, successful
   verification, and resend behavior with a dedicated staging account.
 - Customers cannot obtain a login session until their email is verified.
+- Registration logs contain only sanitized SMTP diagnostics such as the error
+  code, SMTP response code, and command. Never log SMTP credentials, recipient
+  addresses, message bodies, or full SMTP responses.
+- Use those diagnostics to narrow delivery failures: `EAUTH`/535 usually means
+  invalid SMTP credentials or provider authentication policy; connection and
+  timeout codes point to host, port, TLS, or outbound-network settings; 550/553
+  responses commonly indicate sender or recipient policy rejection. Port 465
+  uses implicit TLS; port 587 uses STARTTLS negotiation.
 
 ## 7. Domain and DNS (future, not executed)
 

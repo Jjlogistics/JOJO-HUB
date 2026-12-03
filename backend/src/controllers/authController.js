@@ -1,5 +1,31 @@
 import { validateRegisterInput } from '../utils/authValidation.js'
 
+function safeDiagnosticValue(value) {
+  if (typeof value === 'number' && Number.isSafeInteger(value)) return value
+  if (typeof value === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(value)) return value
+  return undefined
+}
+
+function safeErrorDiagnostics(error) {
+  const cause = error?.cause
+  const command = typeof cause?.command === 'string' && /^[A-Z][A-Z -]{0,39}$/.test(cause.command)
+    ? cause.command
+    : undefined
+  const responseCode = Number.isInteger(cause?.responseCode) &&
+    cause.responseCode >= 100 && cause.responseCode <= 599
+    ? cause.responseCode
+    : undefined
+  return {
+    errorName: safeDiagnosticValue(error?.name) || 'Error',
+    errorCode: safeDiagnosticValue(error?.code) ?? 'UNKNOWN',
+    errorCodeName: safeDiagnosticValue(error?.codeName),
+    causeName: safeDiagnosticValue(cause?.name),
+    causeCode: safeDiagnosticValue(cause?.code),
+    smtpResponseCode: responseCode,
+    smtpCommand: command,
+  }
+}
+
 export function createAuthController(authService, { emailService } = {}) {
   const setSessionCookies = (res, accessToken, refreshToken) => {
     const production = process.env.NODE_ENV === 'production'
@@ -70,11 +96,7 @@ export function createAuthController(authService, { emailService } = {}) {
         }
         const isValidationError = e?.name === 'AuthValidationError'
         if (!isValidationError) {
-          console.error('Registration failed', {
-            errorName: e?.name || 'Error',
-            errorCode: e?.code ?? 'UNKNOWN',
-            errorCodeName: e?.codeName,
-          })
+          console.error('Registration failed', safeErrorDiagnostics(e))
         }
         if (e?.code === 'EMAIL_DELIVERY_FAILED') {
           return res.status(503).json({
@@ -102,11 +124,7 @@ export function createAuthController(authService, { emailService } = {}) {
             },
           })
         }
-        console.error('Email verification failed', {
-          errorName: error?.name || 'Error',
-          errorCode: error?.code ?? 'UNKNOWN',
-          errorCodeName: error?.codeName,
-        })
+        console.error('Email verification failed', safeErrorDiagnostics(error))
         return res.status(500).json({
           error: {
             code: 'EMAIL_VERIFICATION_FAILED',
@@ -124,22 +142,14 @@ export function createAuthController(authService, { emailService } = {}) {
             await emailService.sendVerificationEmail(challenge.email, challenge.token)
           } catch (error) {
             if (error?.code !== 'EMAIL_DELIVERY_FAILED') throw error
-            console.error('Verification email resend failed', {
-              errorName: error?.name || 'Error',
-              errorCode: error?.code ?? 'UNKNOWN',
-              errorCodeName: error?.codeName,
-            })
+            console.error('Verification email resend failed', safeErrorDiagnostics(error))
           }
         }
         return res.status(202).json({
           message: 'If an unverified account exists, we will attempt to send a verification link. If it does not arrive, try again later or contact support.',
         })
       } catch (error) {
-        console.error('Verification email resend failed', {
-          errorName: error?.name || 'Error',
-          errorCode: error?.code ?? 'UNKNOWN',
-          errorCodeName: error?.codeName,
-        })
+        console.error('Verification email resend failed', safeErrorDiagnostics(error))
         return res.status(503).json({
           error: {
             code: 'VERIFICATION_UNAVAILABLE',

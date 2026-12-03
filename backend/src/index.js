@@ -58,6 +58,7 @@ const corsOrigins = env.CORS_ORIGIN
   .map((origin) => new URL(origin.trim()).origin)
 
 const app = express()
+app.set('trust proxy', 1)
 
 // Simple in-memory store for the auth rate limiter that supports full reset
 // between test runs, ensuring test isolation without disabling rate limiting.

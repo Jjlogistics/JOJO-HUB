@@ -127,6 +127,9 @@ test('registration fails before creating an account when SMTP is unavailable', a
 })
 
 test('registration reports a safe delivery failure after account creation', async () => {
+  const originalError = console.error
+  let logEntry
+  console.error = (...args) => { logEntry = args }
   const controller = createAuthController({
     async register() {
       return { id: 'customer-id', email: 'person@example.com', emailVerified: false }
@@ -138,16 +141,25 @@ test('registration reports a safe delivery failure after account creation', asyn
     emailService: {
       isConfigured: () => true,
       async sendVerificationEmail() {
-        const error = new Error('private SMTP details')
+        const cause = Object.assign(new Error('private SMTP response and password data'), {
+          code: 'EAUTH',
+          responseCode: 535,
+          command: 'AUTH PLAIN',
+        })
+        const error = new Error('private SMTP details', { cause })
         error.code = 'EMAIL_DELIVERY_FAILED'
         throw error
       },
     },
   })
   const res = response()
-  await controller.register({
-    body: { email: 'person@example.com', password: 'valid-test-password', name: 'Person' },
-  }, res)
+  try {
+    await controller.register({
+      body: { email: 'person@example.com', password: 'valid-test-password', name: 'Person' },
+    }, res)
+  } finally {
+    console.error = originalError
+  }
   assert.equal(res.statusCode, 503)
   assert.deepEqual(res.body, {
     error: {
@@ -155,6 +167,11 @@ test('registration reports a safe delivery failure after account creation', asyn
       message: 'Your account was created, but the verification email could not be sent. Please request another email.',
     },
   })
+  assert.equal(logEntry[0], 'Registration failed')
+  assert.equal(logEntry[1].causeCode, 'EAUTH')
+  assert.equal(logEntry[1].smtpResponseCode, 535)
+  assert.equal(logEntry[1].smtpCommand, 'AUTH PLAIN')
+  assert.equal(JSON.stringify(logEntry).includes('private'), false)
 })
 
 test('verification controller consumes the submitted token', async () => {

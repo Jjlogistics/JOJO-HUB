@@ -61,7 +61,15 @@ test('non-test startup rejects when the required database connection fails', () 
     if (!rejected) { console.error('STARTUP DID NOT REJECT'); process.exit(1) }
     console.log('REJECTED')
     process.exit(0)
-  `, { NODE_ENV: 'production' })
+  `, {
+    NODE_ENV: 'production',
+    CORS_ORIGIN: 'https://store.example.test',
+    EMAIL_HOST: 'smtp.example.test',
+    EMAIL_PORT: '587',
+    EMAIL_USER: 'noreply@example.test',
+    EMAIL_PASS: 'test-password',
+    FRONTEND_BASE_URL: 'https://store.example.test',
+  })
   assert.equal(result.status, 0, result.stderr || result.stdout)
   assert.match(result.stdout, /REJECTED/)
 })
@@ -96,6 +104,7 @@ test('development startup uses the configured CORS origin', () => {
       method: 'POST',
       headers: {
         origin: 'http://localhost:5173',
+        'x-forwarded-for': '198.51.100.42',
         'content-type': 'application/json',
       },
       body: '{}',
@@ -123,6 +132,7 @@ test('development startup uses the configured CORS origin', () => {
   `, { NODE_ENV: 'development', CORS_ORIGIN: 'http://localhost:5173' })
   assert.equal(result.status, 0, result.stderr || result.stdout)
   assert.match(result.stdout, /SIGNUP ORIGIN ACCEPTED/)
+  assert.doesNotMatch(result.stderr, /ERR_ERL_UNEXPECTED_X_FORWARDED_FOR/)
 })
 
 test('repeated startup replaces address and reconciliation route mounts', () => {
