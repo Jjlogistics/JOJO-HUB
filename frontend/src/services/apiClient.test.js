@@ -47,6 +47,55 @@ describe('apiClient', () => {
     expect(secondCall.credentials).toBe('include')
   })
 
+  it('shares one CSRF token request across simultaneous customer and admin refreshes', async () => {
+    const fetchMock = vi.fn(async (url, options = {}) => {
+      if (url.endsWith('/api/csrf-token')) {
+        await new Promise((resolve) => setTimeout(resolve, 0))
+        return {
+          ok: true,
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({ csrfToken: 'shared-csrf-token' }),
+        }
+      }
+      if (url.endsWith('/api/auth/me') || url.endsWith('/api/admin/auth/me')) {
+        return {
+          ok: false,
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            error: { code: 'AUTHENTICATION_REQUIRED', message: 'Authentication required.' },
+          }),
+        }
+      }
+      if (url.endsWith('/api/auth/refresh') || url.endsWith('/api/admin/auth/refresh')) {
+        return {
+          ok: false,
+          status: 401,
+          statusText: 'Unauthorized',
+          headers: new Headers({ 'content-type': 'application/json' }),
+          json: async () => ({
+            error: { code: 'AUTHENTICATION_FAILED', message: 'Authentication failed.' },
+          }),
+        }
+      }
+      throw new Error(`Unexpected request: ${url} ${options.method || 'GET'}`)
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await Promise.allSettled([
+      apiClient.get('/api/auth/me'),
+      apiClient.get('/api/admin/auth/me'),
+    ])
+
+    const csrfRequests = fetchMock.mock.calls.filter(([url]) => url.endsWith('/api/csrf-token'))
+    const refreshRequests = fetchMock.mock.calls.filter(([url]) => url.endsWith('/auth/refresh'))
+    expect(csrfRequests).toHaveLength(1)
+    expect(refreshRequests).toHaveLength(2)
+    expect(refreshRequests.map(([, options]) => options.headers['X-CSRF-Token']))
+      .toEqual(['shared-csrf-token', 'shared-csrf-token'])
+  })
+
   it('register skips CSRF token', async () => {
     const fetchMock = vi.fn()
       .mockResolvedValueOnce({ ok: true, headers: new Headers({ 'content-type': 'application/json' }), json: async () => ({ ok: true }) })

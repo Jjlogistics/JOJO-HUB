@@ -3,6 +3,7 @@ import { API_CLIENT_CONFIG, getRequestTimeout, isSafeReadMethod, updateEndpointT
 const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
 let csrfToken = null
+let csrfTokenPromise = null
 const refreshPromises = new Map()
 
 // Tracks in-flight mutation requests to prevent duplicate submissions while a
@@ -104,17 +105,28 @@ function classifyHttpError(status, message) {
   return new ApiError(message, { status })
 }
 
-async function fetchCsrfToken() {
-  if (csrfToken) return csrfToken
-  const response = await fetch(`${API_BASE_URL}/api/csrf-token`, { credentials: 'include' })
-  if (!response.ok) throw new Error('Failed to fetch CSRF token')
-  const data = await response.json()
-  csrfToken = data.csrfToken
-  return csrfToken
+function fetchCsrfToken() {
+  if (csrfToken) return Promise.resolve(csrfToken)
+  if (!csrfTokenPromise) {
+    csrfTokenPromise = (async () => {
+      const response = await fetch(`${API_BASE_URL}/api/csrf-token`, { credentials: 'include' })
+      if (!response.ok) throw new Error('Failed to fetch CSRF token')
+      const data = await response.json()
+      if (typeof data.csrfToken !== 'string' || !data.csrfToken) {
+        throw new Error('CSRF token response was invalid')
+      }
+      csrfToken = data.csrfToken
+      return csrfToken
+    })().finally(() => {
+      csrfTokenPromise = null
+    })
+  }
+  return csrfTokenPromise
 }
 
 export function resetCsrfToken() {
   csrfToken = null
+  csrfTokenPromise = null
 }
 
 async function refreshSession(path) {
