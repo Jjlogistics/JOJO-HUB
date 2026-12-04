@@ -1,7 +1,11 @@
 import dotenv from "dotenv";
 import nodemailer from "nodemailer";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-dotenv.config({ path: "./.env" });
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
 // create a transporter from nodemailer 
 const transporter = nodemailer.createTransport({

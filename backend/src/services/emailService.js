@@ -1,4 +1,7 @@
 import nodemailer from 'nodemailer'
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import crypto from 'node:crypto'
 
 export class EmailDeliveryUnavailableError extends Error {
   constructor() {
@@ -31,13 +34,17 @@ export class EmailService {
     const frontendBaseUrl = env.FRONTEND_BASE_URL ||
       env.CLIENT_URL ||
       (env.NODE_ENV === 'development' ? 'http://localhost:5173' : undefined)
-    this.from = env.EMAIL_USER
+    this.from = env.EMAIL_USER || 'noreply@localhost'
     this.frontendBaseUrl = frontendBaseUrl
-    this.configured = Boolean(
-      env.EMAIL_HOST && env.EMAIL_PORT && env.EMAIL_USER && env.EMAIL_PASS && frontendBaseUrl,
+    this.devMode = false
+
+    const hasSmtp = Boolean(
+      env.EMAIL_HOST && env.EMAIL_PORT && env.EMAIL_USER && env.EMAIL_PASS,
     )
-    this.transport = this.configured
-      ? createTransport({
+
+    if (hasSmtp) {
+      this.configured = true
+      this.transport = createTransport({
         host: env.EMAIL_HOST,
         port: env.EMAIL_PORT,
         secure: env.EMAIL_PORT === 465,
@@ -47,7 +54,14 @@ export class EmailService {
         greetingTimeout: 10000,
         socketTimeout: 15000,
       })
-      : null
+    } else if (env.NODE_ENV === 'development') {
+      this.configured = true
+      this.devMode = true
+      this.transport = null
+    } else {
+      this.configured = false
+      this.transport = null
+    }
   }
 
   isConfigured() {
@@ -55,6 +69,10 @@ export class EmailService {
   }
 
   async sendVerificationEmail(to, token) {
+    if (this.devMode) {
+      return this.sendDevVerificationEmail(to, token)
+    }
+
     if (!this.transport || !this.frontendBaseUrl) {
       throw new EmailDeliveryUnavailableError()
     }
@@ -81,8 +99,49 @@ export class EmailService {
         error.code = 'SMTP_RECIPIENT_REJECTED'
         throw error
       }
+      return deliveryInfo
     } catch (error) {
       throw new EmailDeliveryFailedError(error)
+    }
+  }
+
+  async sendDevVerificationEmail(to, token) {
+    const verificationUrl = new URL('/verify-email', this.frontendBaseUrl)
+    verificationUrl.searchParams.set('token', token)
+    const link = verificationUrl.toString()
+
+    const emailContent = [
+      `To: ${to}`,
+      'From: noreply@localhost',
+      'Subject: Verify your JOJO HUB email address',
+      '',
+      'Verify your email address to activate your JOJO HUB account:',
+      link,
+      '',
+      'This link expires in 24 hours. If you did not create an account, you can ignore this email.',
+    ].join('\n')
+
+    console.log('='.repeat(64))
+    console.log('[DEV MODE] Verification email (SMTP not configured):')
+    console.log(emailContent)
+    console.log('='.repeat(64))
+
+    try {
+      const devDir = join(process.cwd(), 'dev-emails')
+      await fs.mkdir(devDir, { recursive: true })
+      const safeEmail = to.replace(/[^a-z0-9]/gi, '_')
+      await fs.writeFile(
+        join(devDir, `${Date.now()}-${safeEmail}.txt`),
+        emailContent,
+      )
+    } catch (fsError) {
+      console.warn('[DEV MODE] Could not write verification email to dev-emails directory:', fsError.message)
+    }
+
+    return {
+      accepted: [to],
+      rejected: [],
+      messageId: `dev-${crypto.randomBytes(16).toString('hex')}`,
     }
   }
 }
