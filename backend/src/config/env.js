@@ -39,6 +39,7 @@ const envSchema = z.object({
   EMAIL_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   EMAIL_USER: optionalTrimmedString,
   EMAIL_PASS: z.string().optional(),
+  RESEND_API_KEY: optionalTrimmedString,
   CLIENT_URL: optionalUrl,
   FRONTEND_BASE_URL: optionalUrl,
   ALIEXPRESS_APP_KEY: optionalTrimmedString,

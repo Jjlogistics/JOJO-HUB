@@ -201,3 +201,156 @@ test('non-transient SMTP error fails immediately without retry', async () => {
   )
   assert.equal(attempts, 1, `expected 1 attempt (no retry for auth error), got ${attempts}`)
 })
+
+test('Resend is used as backup when SMTP fails after all retries', async () => {
+  let smtpAttempts = 0
+  let resendCalled = false
+  let resendMessage
+  const service = new EmailService({
+    NODE_ENV: 'production',
+    EMAIL_HOST: 'smtp.example.com',
+    EMAIL_PORT: 587,
+    EMAIL_USER: 'noreply@example.com',
+    EMAIL_PASS: 'password',
+    RESEND_API_KEY: 're_test_key',
+    FRONTEND_BASE_URL: 'https://store.example.com',
+  }, {
+    createTransport: () => ({
+      async sendMail() {
+        smtpAttempts++
+        const error = new Error('Connection timed out')
+        error.code = 'ETIMEDOUT'
+        throw error
+      },
+    }),
+  })
+  // Mock the Resend client
+  service.resendClient = {
+    emails: {
+      async send(message) {
+        resendCalled = true
+        resendMessage = message
+        return { data: { id: 'resend_email_123' }, error: null }
+      },
+    },
+  }
+
+  const result = await service.sendVerificationEmail('person@example.com', 'a'.repeat(64))
+  assert.equal(smtpAttempts, 4, `expected 4 SMTP attempts (1 + 3 retries), got ${smtpAttempts}`)
+  assert.equal(resendCalled, true, 'Resend should be called as backup')
+  assert.equal(resendMessage.to, 'person@example.com')
+  assert.equal(result.messageId, 'resend_email_123')
+})
+
+test('Resend sends email when SMTP is not configured but Resend is available', async () => {
+  let resendCalled = false
+  const service = new EmailService({
+    NODE_ENV: 'production',
+    EMAIL_HOST: '',
+    EMAIL_PORT: 587,
+    EMAIL_USER: '',
+    EMAIL_PASS: '',
+    RESEND_API_KEY: 're_test_key',
+    FRONTEND_BASE_URL: 'https://store.example.com',
+  })
+  service.resendClient = {
+    emails: {
+      async send(message) {
+        resendCalled = true
+        return { data: { id: 'resend_email_456' }, error: null }
+      },
+    },
+  }
+
+  assert.equal(service.isConfigured(), true)
+  assert.equal(service.devMode, false)
+  const result = await service.sendVerificationEmail('person@example.com', 'a'.repeat(64))
+  assert.equal(resendCalled, true)
+  assert.equal(result.messageId, 'resend_email_456')
+})
+
+test('Resend error propagates when both SMTP and Resend fail', async () => {
+  let smtpAttempts = 0
+  const service = new EmailService({
+    NODE_ENV: 'production',
+    EMAIL_HOST: 'smtp.example.com',
+    EMAIL_PORT: 587,
+    EMAIL_USER: 'noreply@example.com',
+    EMAIL_PASS: 'password',
+    RESEND_API_KEY: 're_test_key',
+    FRONTEND_BASE_URL: 'https://store.example.com',
+  }, {
+    createTransport: () => ({
+      async sendMail() {
+        smtpAttempts++
+        const error = new Error('Connection timed out')
+        error.code = 'ETIMEDOUT'
+        throw error
+      },
+    }),
+  })
+  service.resendClient = {
+    emails: {
+      async send() {
+        return { data: null, error: new Error('Resend API error') }
+      },
+    },
+  }
+
+  await assert.rejects(
+    () => service.sendVerificationEmail('person@example.com', 'a'.repeat(64)),
+    (error) => error.name === 'EmailDeliveryFailedError'
+  )
+  assert.equal(smtpAttempts, 4)
+})
+
+test('Dev mode with Resend configured uses Resend instead of console logging', async () => {
+  let resendCalled = false
+  const service = new EmailService({
+    NODE_ENV: 'development',
+    EMAIL_HOST: '',
+    EMAIL_PORT: 587,
+    EMAIL_USER: '',
+    EMAIL_PASS: '',
+    RESEND_API_KEY: 're_test_key',
+    FRONTEND_BASE_URL: 'http://localhost:5173',
+  })
+  service.resendClient = {
+    emails: {
+      async send(message) {
+        resendCalled = true
+        return { data: { id: 'resend_email_dev' }, error: null }
+      },
+    },
+  }
+
+  assert.equal(service.isConfigured(), true)
+  assert.equal(service.devMode, true)
+  const result = await service.sendVerificationEmail('person@example.com', 'a'.repeat(64))
+  assert.equal(resendCalled, true)
+  assert.equal(result.messageId, 'resend_email_dev')
+})
+
+test('Resend delivery error includes message details', async () => {
+  const service = new EmailService({
+    NODE_ENV: 'production',
+    EMAIL_HOST: '',
+    EMAIL_PORT: 587,
+    EMAIL_USER: '',
+    EMAIL_PASS: '',
+    RESEND_API_KEY: 're_test_key',
+    FRONTEND_BASE_URL: 'https://store.example.com',
+  })
+  service.resendClient = {
+    emails: {
+      async send() {
+        return { data: null, error: new Error('Invalid API key') }
+      },
+    },
+  }
+
+  await assert.rejects(
+    () => service.sendVerificationEmail('person@example.com', 'a'.repeat(64)),
+    (error) => error.message === 'Invalid API key'
+  )
+})

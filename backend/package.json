@@ -25,6 +25,7 @@
     "mongodb": "^6.12.0",
     "mongoose": "^8.0.0",
     "nodemailer": "^6.10.0",
+    "resend": "^6.41.0",
     "validator": "^13.12.0",
     "zod": "^4.6.7"
   }
