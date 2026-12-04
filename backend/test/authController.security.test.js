@@ -111,6 +111,42 @@ test('registration sends a verification email without creating a session', async
   assert.deepEqual(sent, [{ to: 'person@example.com', token: 'a'.repeat(64) }])
 })
 
+test('registration does not report success until email delivery completes', async () => {
+  let releaseDelivery
+  let signalSendStarted
+  const deliveryStarted = new Promise((resolve) => { signalSendStarted = resolve })
+  const delivery = new Promise((resolve) => { releaseDelivery = resolve })
+  const controller = createAuthController({
+    async register() {
+      return { id: 'customer-id', email: 'person@example.com', emailVerified: false }
+    },
+    async createEmailVerificationToken() {
+      return 'a'.repeat(64)
+    },
+  }, {
+    emailService: {
+      isConfigured: () => true,
+      async sendVerificationEmail() {
+        signalSendStarted()
+        return delivery
+      },
+    },
+  })
+
+  const registration = controller.register({
+    body: { email: 'person@example.com', password: 'valid-test-password', name: 'Person' },
+  }, response())
+  await deliveryStarted
+  let registrationCompleted = false
+  registration.then(() => { registrationCompleted = true })
+  await Promise.resolve()
+  assert.equal(registrationCompleted, false)
+
+  releaseDelivery()
+  await registration
+  assert.equal(registrationCompleted, true)
+})
+
 test('registration fails before creating an account when SMTP is unavailable', async () => {
   const controller = createAuthController({
     async register() {

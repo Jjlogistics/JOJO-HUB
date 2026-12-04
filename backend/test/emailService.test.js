@@ -27,6 +27,7 @@ test('verification email uses backend SMTP settings and a frontend verification 
       return {
         async sendMail(message) {
           sentMessage = message
+          return { accepted: ['person@example.test'], rejected: [] }
         },
       }
     },
@@ -87,6 +88,7 @@ test('verification service uses CLIENT_URL and implicit TLS on port 465', async 
       return {
         async sendMail(message) {
           sentMessage = message
+          return { accepted: ['person@example.test'], rejected: [] }
         },
       }
     },
@@ -95,4 +97,36 @@ test('verification service uses CLIENT_URL and implicit TLS on port 465', async 
   await service.sendVerificationEmail('person@example.test', 'b'.repeat(64))
   assert.equal(transportOptions.secure, true)
   assert.match(sentMessage.text, /https:\/\/client\.example\.test\/verify-email\?token=b{64}/)
+})
+
+test('verification email fails when SMTP does not accept the requested recipient', async () => {
+  const service = new EmailService(configuredEnv(), {
+    createTransport: () => ({
+      async sendMail() {
+        return { accepted: [], rejected: ['person@example.test'] }
+      },
+    }),
+  })
+
+  await assert.rejects(
+    () => service.sendVerificationEmail('person@example.test', 'c'.repeat(64)),
+    (error) => error instanceof EmailDeliveryFailedError &&
+      error.cause?.code === 'SMTP_RECIPIENT_REJECTED',
+  )
+})
+
+test('verification email fails closed if transport omits recipient acceptance details', async () => {
+  const service = new EmailService(configuredEnv(), {
+    createTransport: () => ({
+      async sendMail() {
+        return { messageId: '<message@example.test>' }
+      },
+    }),
+  })
+
+  await assert.rejects(
+    () => service.sendVerificationEmail('person@example.test', 'd'.repeat(64)),
+    (error) => error instanceof EmailDeliveryFailedError &&
+      error.cause?.code === 'SMTP_RECIPIENT_REJECTED',
+  )
 })

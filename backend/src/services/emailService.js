@@ -17,6 +17,15 @@ export class EmailDeliveryFailedError extends Error {
   }
 }
 
+function recipientWasAccepted(info, recipient) {
+  if (!Array.isArray(info?.accepted)) return false
+  const expectedAddress = recipient.trim().toLowerCase()
+  return info.accepted.some((accepted) => {
+    const address = typeof accepted === 'string' ? accepted : accepted?.address
+    return typeof address === 'string' && address.trim().toLowerCase() === expectedAddress
+  })
+}
+
 export class EmailService {
   constructor(env, { createTransport = nodemailer.createTransport } = {}) {
     const frontendBaseUrl = env.FRONTEND_BASE_URL ||
@@ -54,7 +63,7 @@ export class EmailService {
     const link = verificationUrl.toString()
 
     try {
-      await this.transport.sendMail({
+      const deliveryInfo = await this.transport.sendMail({
         from: this.from,
         to,
         subject: 'Verify your JOJO HUB email address',
@@ -66,6 +75,11 @@ export class EmailService {
         ].join('\n'),
         html: `<p>Verify your email address to activate your JOJO HUB account:</p><p><a href="${link}">Verify email address</a></p><p>This link expires in 24 hours. If you did not create an account, you can ignore this email.</p>`,
       })
+      if (!recipientWasAccepted(deliveryInfo, to)) {
+        const error = new Error('SMTP server did not accept the verification recipient.')
+        error.code = 'SMTP_RECIPIENT_REJECTED'
+        throw error
+      }
     } catch (error) {
       throw new EmailDeliveryFailedError(error)
     }
