@@ -39,6 +39,7 @@ test('verification email uses backend SMTP settings and a frontend verification 
     host: 'smtp.example.test',
     port: 587,
     secure: false,
+    requireTLS: true,
     auth: { user: 'noreply@example.test', pass: 'test-password' },
     connectionTimeout: 10000,
     greetingTimeout: 10000,
@@ -96,7 +97,26 @@ test('verification service uses CLIENT_URL and implicit TLS on port 465', async 
 
   await service.sendVerificationEmail('person@example.test', 'b'.repeat(64))
   assert.equal(transportOptions.secure, true)
+  assert.equal(transportOptions.requireTLS, false)
   assert.match(sentMessage.text, /https:\/\/client\.example\.test\/verify-email\?token=b{64}/)
+})
+
+test('alternate SMTP submission ports require STARTTLS', async () => {
+  let transportOptions
+  const service = new EmailService(configuredEnv({ EMAIL_PORT: 2525 }), {
+    createTransport(options) {
+      transportOptions = options
+      return {
+        async sendMail() {
+          return { accepted: ['person@example.test'], rejected: [] }
+        },
+      }
+    },
+  })
+
+  await service.sendVerificationEmail('person@example.test', 'e'.repeat(64))
+  assert.equal(transportOptions.secure, false)
+  assert.equal(transportOptions.requireTLS, true)
 })
 
 test('verification email fails when SMTP does not accept the requested recipient', async () => {

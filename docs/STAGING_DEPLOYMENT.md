@@ -147,6 +147,14 @@ only in the backend environment, never from a frontend variable.
 - SMTP connection, greeting, and idle socket waits are bounded to 10s, 10s, and
   15s; the frontend allows up to 60s for registration so it can return a clear
   delivery error instead of abandoning the request early.
+- Render Free web services block outbound ports 465 and 587, and Render blocks
+  port 25 on all plans. A `ETIMEDOUT` connection error on a blocked port cannot
+  be fixed by retrying or changing credentials. Use a provider-supported SMTP
+  submission port that Render permits (commonly 2525, with STARTTLS required),
+  upgrade the Render service plan, or use an email provider's HTTPS API.
+- Gmail's `smtp.gmail.com` setup uses ports 465 or 587 for authenticated TLS;
+  both are blocked from Render Free services. Do not change Gmail to port 2525
+  unless Google explicitly supports it for the account and service being used.
 - Registration logs contain only sanitized SMTP diagnostics such as the error
   code, SMTP response code, and command. Never log SMTP credentials, recipient
   addresses, message bodies, or full SMTP responses.
