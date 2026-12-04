@@ -203,7 +203,7 @@ test('registration reports a safe delivery failure after account creation', asyn
       message: 'Your account was created, but the verification email could not be sent. Please request another email.',
     },
   })
-  assert.equal(logEntry[0], 'Registration failed')
+  assert.equal(logEntry[0], 'Verification email delivery failed after account creation')
   assert.equal(logEntry[1].causeCode, 'EAUTH')
   assert.equal(logEntry[1].smtpResponseCode, 535)
   assert.equal(logEntry[1].smtpCommand, 'AUTH PLAIN')

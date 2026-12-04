@@ -84,16 +84,17 @@ export function createAuthController(authService, { emailService } = {}) {
           return
         }
         const isValidationError = e?.name === 'AuthValidationError'
-        if (!isValidationError) {
-          console.error('Registration failed', safeErrorDiagnostics(e))
-        }
         if (e?.code === 'EMAIL_DELIVERY_FAILED') {
+          console.error('Verification email delivery failed after account creation', safeErrorDiagnostics(e))
           return res.status(503).json({
             error: {
               code: 'VERIFICATION_EMAIL_SEND_FAILED',
               message: 'Your account was created, but the verification email could not be sent. Please request another email.',
             },
           })
+        }
+        if (!isValidationError) {
+          console.error('Registration failed', safeErrorDiagnostics(e))
         }
         res.status(isValidationError ? 400 : 500).json({
           error: safeAuthError(e, 'REGISTRATION_FAILED', 'Registration could not be completed.'),

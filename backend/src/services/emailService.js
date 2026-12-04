@@ -20,6 +20,20 @@ export class EmailDeliveryFailedError extends Error {
   }
 }
 
+const TRANSIENT_SMTP_CODES = new Set(['ETIMEDOUT', 'ECONNREFUSED', 'ENETUNREACH', 'ECONNRESET', 'EHOSTUNREACH'])
+
+function isTransientSmtpError(error) {
+  const code = error?.code
+  if (typeof code === 'string' && TRANSIENT_SMTP_CODES.has(code)) return true
+  const cause = error?.cause
+  if (cause && typeof cause.code === 'string' && TRANSIENT_SMTP_CODES.has(cause.code)) return true
+  return false
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
 function recipientWasAccepted(info, recipient) {
   if (!Array.isArray(info?.accepted)) return false
   const expectedAddress = recipient.trim().toLowerCase()
@@ -81,28 +95,42 @@ export class EmailService {
     verificationUrl.searchParams.set('token', token)
     const link = verificationUrl.toString()
 
-    try {
-      const deliveryInfo = await this.transport.sendMail({
-        from: this.from,
-        to,
-        subject: 'Verify your JOJO HUB email address',
-        text: [
-          'Verify your email address to activate your JOJO HUB account:',
-          link,
-          '',
-          'This link expires in 24 hours. If you did not create an account, you can ignore this email.',
-        ].join('\n'),
-        html: `<p>Verify your email address to activate your JOJO HUB account:</p><p><a href="${link}">Verify email address</a></p><p>This link expires in 24 hours. If you did not create an account, you can ignore this email.</p>`,
-      })
-      if (!recipientWasAccepted(deliveryInfo, to)) {
-        const error = new Error('SMTP server did not accept the verification recipient.')
-        error.code = 'SMTP_RECIPIENT_REJECTED'
-        throw error
+    const maxRetries = 3
+    const baseDelayMs = 2000
+    let lastError
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const deliveryInfo = await this.transport.sendMail({
+          from: this.from,
+          to,
+          subject: 'Verify your JOJO HUB email address',
+          text: [
+            'Verify your email address to activate your JOJO HUB account:',
+            link,
+            '',
+            'This link expires in 24 hours. If you did not create an account, you can ignore this email.',
+          ].join('\n'),
+          html: `<p>Verify your email address to activate your JOJO HUB account:</p><p><a href="${link}">Verify email address</a></p><p>This link expires in 24 hours. If you did not create an account, you can ignore this email.</p>`,
+        })
+        if (!recipientWasAccepted(deliveryInfo, to)) {
+          const error = new Error('SMTP server did not accept the verification recipient.')
+          error.code = 'SMTP_RECIPIENT_REJECTED'
+          throw error
+        }
+        return deliveryInfo
+      } catch (error) {
+        lastError = error
+        if (attempt < maxRetries && isTransientSmtpError(error)) {
+          const delayMs = baseDelayMs * (2 ** attempt)
+          console.warn(`[EmailService] SMTP transient error (attempt ${attempt + 1}/${maxRetries + 1}), retrying in ${delayMs}ms:`, error?.code || error?.cause?.code || 'unknown')
+          await sleep(delayMs)
+          continue
+        }
+        throw new EmailDeliveryFailedError(error)
       }
-      return deliveryInfo
-    } catch (error) {
-      throw new EmailDeliveryFailedError(error)
     }
+    throw new EmailDeliveryFailedError(lastError)
   }
 
   async sendDevVerificationEmail(to, token) {
