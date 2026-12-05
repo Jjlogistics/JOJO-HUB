@@ -27,7 +27,7 @@ function safeErrorDiagnostics(error) {
   }
 }
 
-export function createAuthController(authService, { emailService } = {}) {
+export function createAuthController(authService, { emailService, disableEmailVerification } = {}) {
   const setSessionCookies = (res, accessToken, refreshToken) => {
     const cookieOptions = sessionCookieOptions()
     res.cookie('accessToken', accessToken, { ...cookieOptions, maxAge: 15 * 60 * 1000 })
@@ -63,16 +63,26 @@ export function createAuthController(authService, { emailService } = {}) {
           error: safeAuthError(error, 'INVALID_AUTH_REQUEST', 'Registration could not be completed.'),
         })
       }
-      if (!emailService?.isConfigured()) return verificationEmailUnavailable(res)
+      if (!disableEmailVerification && !emailService?.isConfigured()) return verificationEmailUnavailable(res)
       try {
         const user = await authService.register(req.body)
-        const token = await authService.createEmailVerificationToken(user.id)
-        if (!token) throw new Error('Unable to create email verification token.')
-        await emailService.sendVerificationEmail(user.email, token)
-        res.status(201).json({
-          user,
-          verificationRequired: true,
-        })
+        if (!disableEmailVerification) {
+          const token = await authService.createEmailVerificationToken(user.id)
+          if (!token) throw new Error('Unable to create email verification token.')
+          await emailService.sendVerificationEmail(user.email, token)
+          res.status(201).json({
+            user,
+            verificationRequired: true,
+          })
+        } else {
+          // Email verification disabled - mark user as verified
+          const users = authService.getUsers()
+          await users.updateById(user.id, { emailVerified: true })
+          res.status(201).json({
+            user: { ...user, emailVerified: true },
+            verificationRequired: false,
+          })
+        }
       } catch (e) {
         if (e?.code === 'EMAIL_ALREADY_EXISTS') {
           res.status(409).json({

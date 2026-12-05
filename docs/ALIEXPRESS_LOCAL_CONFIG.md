@@ -8,11 +8,11 @@ This guide explains how to configure the AliExpress Dropshipping integration for
 Add these to your `backend/.env` file:
 
 ```bash
-# AliExpress Dropshipping (Express backend migration).
-# Credentials from the approved AliExpress Dropshipping application.
-ALIEXPRESS_APP_KEY=your-app-key-here
-ALIEXPRESS_APP_SECRET=your-app-secret-here
-ALIEXPRESS_ENCRYPTION_KEY=your-encryption-key-at-least-32-chars
+ALIEXPRESS_APP_KEY=your-app-key
+ALIEXPRESS_APP_SECRET=your-app-secret
+ALIEXPRESS_ENCRYPTION_KEY=your-generated-32-plus-character-key
+ALIEXPRESS_API_BASE_URL=https://api-sg.aliexpress.com
+ALIEXPRESS_REDIRECT_URI=https://your-frontend-domain/admin/aliexpress/callback
 ```
 
 ### Variable Details
@@ -22,6 +22,18 @@ ALIEXPRESS_ENCRYPTION_KEY=your-encryption-key-at-least-32-chars
 | `ALIEXPRESS_APP_KEY` | Yes | Your AliExpress Open Platform App Key |
 | `ALIEXPRESS_APP_SECRET` | Yes | Your AliExpress Open Platform App Secret |
 | `ALIEXPRESS_ENCRYPTION_KEY` | Yes | Encryption key for stored tokens (min 32 chars) |
+| `ALIEXPRESS_API_BASE_URL` | No | AliExpress API host; defaults to `https://api-sg.aliexpress.com` |
+| `ALIEXPRESS_REDIRECT_URI` | Yes | Exact frontend OAuth callback URL registered with AliExpress |
+
+The frontend `.env` uses only public values:
+
+```bash
+VITE_API_BASE_URL=https://your-backend-domain
+VITE_SITE_URL=https://your-frontend-domain
+VITE_ALIEXPRESS_REDIRECT_URI=https://your-frontend-domain/admin/aliexpress/callback
+```
+
+Never put `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_ENCRYPTION_KEY`, MongoDB credentials, or JWT secrets in frontend variables. `VITE_*` values are shipped to browsers.
 
 ## Generating the Encryption Key
 
@@ -43,7 +55,7 @@ Example output: `a1b2c3d4e5f6789012345678901234567890abcdef1234567890abcdef1234`
 ## Callback URL Configuration
 
 ### Local Development
-For local development, configure your AliExpress app with:
+Set both backend and frontend callback variables to:
 - **Redirect URI**: `http://localhost:5173/admin/aliexpress/callback`
 
 ### Production
@@ -51,7 +63,8 @@ For local development, configure your AliExpress app with:
 
 **Important**: The redirect URI must exactly match (including protocol, domain, and path) in both:
 1. Your AliExpress Open Platform app settings
-2. The `redirectUri` parameter sent from the frontend during OAuth initiation
+2. `ALIEXPRESS_REDIRECT_URI` in the backend environment
+3. `VITE_ALIEXPRESS_REDIRECT_URI` in the frontend environment
 
 ## Setup Steps
 
@@ -78,7 +91,7 @@ cd backend
 npm run dev
 ```
 
-The backend will start without AliExpress credentials but AliExpress features will be unavailable until configured.
+The backend will start without AliExpress credentials but AliExpress features will be unavailable until configured. The admin importer is at `/admin/aliexpress/import`; it shows whether server settings and the OAuth account are ready before enabling product search.
 
 ### 4. Verify Configuration
 Once the backend is running, check the configuration status:
@@ -91,16 +104,24 @@ curl -H "Authorization: Bearer <admin-jwt>" \
 Response when not configured:
 ```json
 {
-  "data": { "configured": false }
+  "data": { "appConfigured": false, "configured": false, "connected": false }
 }
 ```
 
-Response when configured (after OAuth):
+Response when server settings are configured but OAuth has not completed:
+```json
+{
+  "data": { "appConfigured": true, "configured": false, "connected": false }
+}
+```
+
+Response after OAuth:
 ```json
 {
   "data": {
+    "appConfigured": true,
     "configured": true,
-    "appKey": "your-app-key",
+    "connected": true,
     "scope": "product.read product.write",
     "expiresAt": "2026-12-01T12:00:00.000Z",
     "refreshExpiresAt": "2027-01-01T12:00:00.000Z",
@@ -115,7 +136,7 @@ Response when configured (after OAuth):
 The frontend calls:
 ```
 POST /api/admin/aliexpress/auth/initiate
-Body: { "redirectUri": "http://localhost:5173/admin/aliexpress/callback" }
+Body: { "redirectUri": "<VITE_ALIEXPRESS_REDIRECT_URI>" }
 ```
 
 Response:
@@ -134,7 +155,7 @@ After user authorizes, AliExpress redirects to your callback URL with `code` and
 
 ```
 POST /api/admin/aliexpress/auth/callback
-Body: { "code": "...", "state": "...", "redirectUri": "http://localhost:5173/admin/aliexpress/callback" }
+Body: { "code": "...", "state": "...", "redirectUri": "<VITE_ALIEXPRESS_REDIRECT_URI>" }
 ```
 
 ### Security Features
@@ -157,7 +178,7 @@ This permanently deletes stored tokens.
 ## Troubleshooting
 
 ### "AliExpress not configured" errors
-Ensure all three environment variables are set in `backend/.env` and the backend has been restarted.
+Ensure `ALIEXPRESS_APP_KEY`, `ALIEXPRESS_APP_SECRET`, `ALIEXPRESS_ENCRYPTION_KEY`, and `ALIEXPRESS_REDIRECT_URI` are set in the backend environment, the matching public callback is set in the frontend environment, and both deployments have been restarted/rebuilt.
 
 ### "Invalid state" errors
 - State expired (10 minute TTL)

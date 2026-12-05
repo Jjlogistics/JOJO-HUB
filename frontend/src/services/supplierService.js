@@ -29,10 +29,9 @@ export async function getSupplierProductDetails({ supplierProductId }) {
   return { product: asSupplierProduct(product) }
 }
 
-export async function importSupplierProduct({ supplierProductId, jojoHubId, product }) {
+export async function importSupplierProduct({ supplierProductId, product }) {
   const response = await apiClient.post('/api/admin/aliexpress/import', {
     supplierProductId,
-    productId: jojoHubId,
     productData: product,
   })
   return response?.data || {}

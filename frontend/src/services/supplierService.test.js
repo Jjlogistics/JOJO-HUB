@@ -1,12 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { get } = vi.hoisted(() => ({ get: vi.fn() }))
+const { get, post } = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }))
 
 vi.mock('./apiClient', () => ({
-  apiClient: { get },
+  apiClient: { get, post },
 }))
 
-import { getSupplierProductDetails, searchSupplierProducts } from './supplierService'
+import {
+  getSupplierProductDetails,
+  importSupplierProduct,
+  searchSupplierProducts,
+} from './supplierService'
 
 describe('AliExpress supplier data mapping', () => {
   beforeEach(() => {
@@ -57,5 +61,20 @@ describe('AliExpress supplier data mapping', () => {
     get.mockResolvedValue({ data: {} })
     await expect(searchSupplierProducts({ keywords: 'lamp' }))
       .rejects.toThrow('AliExpress search returned an invalid product list.')
+  })
+
+  it('sends draft data without requiring the frontend to create a Mongo product ID', async () => {
+    post.mockResolvedValue({ data: { id: '65f00a9f6b6f2f47a620abcd', status: 'draft' } })
+    const productData = { name: 'Pendant', variants: [] }
+
+    await importSupplierProduct({
+      supplierProductId: 'supplier-product-1',
+      product: productData,
+    })
+
+    expect(post).toHaveBeenCalledWith('/api/admin/aliexpress/import', {
+      supplierProductId: 'supplier-product-1',
+      productData,
+    })
   })
 })

@@ -30,10 +30,11 @@ function invalidVerificationTokenError() {
 }
 
 export class AuthService {
-  constructor(db, jwtSecret, jwtRefreshSecret) {
+  constructor(db, jwtSecret, jwtRefreshSecret, options = {}) {
     this.users = new UserRepository(db || getDatabase())
     this.jwtSecret = jwtSecret
     this.jwtRefreshSecret = jwtRefreshSecret
+    this.disableEmailVerification = options.disableEmailVerification === true
   }
 
   getUsers() {
@@ -100,7 +101,7 @@ export class AuthService {
       throw error
     }
     if (!user || !(await verifyPassword(password, user.passwordHash))) throw new Error('Invalid credentials.')
-    if (user.emailVerified !== true) throw emailNotVerifiedError()
+    if (!this.disableEmailVerification && user.emailVerified !== true) throw emailNotVerifiedError()
     const accessToken = signAccessToken(user, this.jwtSecret)
     const refreshToken = signRefreshToken(user, this.jwtRefreshSecret)
     await users.collection.updateOne({ _id: user._id }, { $push: { refreshTokens: hashToken(refreshToken) } })
@@ -112,7 +113,7 @@ export class AuthService {
     const payload = verifyRefreshToken(refreshToken, this.jwtRefreshSecret)
     const user = await users.findById(payload.sub)
     if (!user) throw new Error('Invalid refresh token.')
-    if (user.emailVerified !== true) {
+    if (!this.disableEmailVerification && user.emailVerified !== true) {
       await users.collection.updateOne({ _id: user._id }, { $set: { refreshTokens: [] } })
       throw emailNotVerifiedError()
     }

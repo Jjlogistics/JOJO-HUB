@@ -155,6 +155,11 @@ only in the backend environment, never from a frontend variable.
 - Gmail's `smtp.gmail.com` setup uses ports 465 or 587 for authenticated TLS;
   both are blocked from Render Free services. Do not change Gmail to port 2525
   unless Google explicitly supports it for the account and service being used.
+- For Gmail on a paid Render service, use port 465 for implicit TLS. Set the
+  full account address as `EMAIL_USER` and a Google app password as `EMAIL_PASS`
+  (with 2-Step Verification enabled). Keep the replacement app password only
+  in Render's environment settings; do not commit it or put it in frontend
+  variables.
 - Registration logs contain only sanitized SMTP diagnostics such as the error
   code, SMTP response code, and command. Never log SMTP credentials, recipient
   addresses, message bodies, or full SMTP responses.

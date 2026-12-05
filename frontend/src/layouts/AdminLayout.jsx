@@ -20,6 +20,7 @@ const ADMIN_NAV_ITEMS = [
   { path: '/admin/reconciliation-history', label: 'Reconciliation history', icon: History, permission: 'payments:read' },
   { path: '/admin/investigations', label: 'Investigations', icon: SearchCheck, permission: 'payments:read' },
   { path: '/admin/suppliers', label: 'Suppliers', icon: Truck, permission: 'suppliers:read' },
+  { path: '/admin/aliexpress/import', label: 'Import from AliExpress', icon: Package, permission: 'suppliers:write' },
   { path: '/admin/settings', label: 'Settings', icon: Settings, permission: 'settings:read' },
   { path: '/admin/administrators', label: 'Administrators', icon: Shield, permission: 'admins:read' },
 ]

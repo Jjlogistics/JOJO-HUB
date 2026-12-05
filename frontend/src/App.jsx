@@ -78,6 +78,7 @@ const AdminSupplierForm = lazyPage(() => import('./pages/admin/SupplierForm'))
 const AdminSupplierVerification = lazyPage(() => import('./pages/admin/SupplierVerification'))
 const AdminSupplierProductMapping = lazyPage(() => import('./pages/admin/SupplierProductMapping'))
 const AdminAliExpressCallback = lazyPage(() => import('./pages/admin/AliExpressCallback'))
+const AdminSupplierImport = lazyPage(() => import('./pages/SupplierImport'))
 const AdminRefunds = lazyPage(() => import('./pages/admin/Refunds'))
 const AdminDisputes = lazyPage(() => import('./pages/admin/Disputes'))
 const AdminPaymentTransactions = lazyPage(() => import('./pages/admin/PaymentTransactions'))
@@ -263,6 +264,7 @@ function App() {
           <Route path="/admin/suppliers/:supplierId" element={<AdminSupplierDetail />} />
           <Route path="/admin/suppliers/:supplierId/verification" element={<AdminSupplierVerification />} />
           <Route path="/admin/suppliers/:supplierId/products" element={<AdminSupplierProductMapping />} />
+          <Route path="/admin/aliexpress/import" element={<AdminSupplierImport />} />
           <Route path="/admin/aliexpress/callback" element={<AdminAliExpressCallback />} />
         </Route>
       </Routes>

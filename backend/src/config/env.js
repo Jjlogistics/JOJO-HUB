@@ -47,6 +47,10 @@ const envSchema = z.object({
   ALIEXPRESS_ENCRYPTION_KEY: optionalEncryptionKey,
   ALIEXPRESS_API_BASE_URL: z.string().url().default('https://api-sg.aliexpress.com'),
   ALIEXPRESS_REDIRECT_URI: optionalUrl,
+  DISABLE_EMAIL_VERIFICATION: z.preprocess(
+    (val) => val === 'true' || val === '1' || val === true,
+    z.boolean().default(false)
+  ),
 }).refine((data) => {
   const origins = data.CORS_ORIGIN.split(',').map((origin) => origin.trim())
   if (origins.length === 0 || origins.some((origin) => !origin)) return false

@@ -10,6 +10,45 @@ import * as productModel from '../models/productModel.js'
 import * as supplierProductModel from '../models/supplierProductModel.js'
 
 const MAX_LIMIT = 50
+const IMPORTABLE_PRODUCT_FIELDS = new Set([
+  'name',
+  'slug',
+  'description',
+  'shortDescription',
+  'categoryId',
+  'category',
+  'categorySlug',
+  'subcategoryId',
+  'subcategory',
+  'subcategorySlug',
+  'tags',
+  'sku',
+  'images',
+  'variants',
+  'inventory',
+])
+
+function slugify(value) {
+  return String(value || '')
+    .trim()
+    .toLocaleLowerCase('en')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+function isAliExpressCallbackUri(value) {
+  try {
+    const url = new URL(value)
+    return ['http:', 'https:'].includes(url.protocol) &&
+      !url.username &&
+      !url.password &&
+      url.pathname === '/admin/aliexpress/callback' &&
+      !url.search &&
+      !url.hash
+  } catch {
+    return false
+  }
+}
 
 function apiError(res, status, code, message, errors) {
   const body = { error: { code, message } }
@@ -95,18 +134,34 @@ export function createAdminAliExpressController({
         if (!req.admin) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Administrator authentication is required.')
         }
-        const tokenDoc = await tokenRepo.findByAppKey(req.query.appKey || configuredAppKey || '')
-        if (!tokenDoc) {
-          return res.json({ data: { configured: false } })
-        }
+        const appConfigured = Boolean(
+          configuredAppKey &&
+          configuredAppSecret &&
+          typeof configuredEncryptionKey === 'string' &&
+          configuredEncryptionKey.length >= 32 &&
+          isAliExpressCallbackUri(configuredRedirectUri),
+        )
+        const tokenDoc = configuredAppKey
+          ? await tokenRepo.findByAppKey(configuredAppKey)
+          : null
+        const hasTokens = Boolean(
+          tokenDoc?.encryptedAccessToken &&
+          tokenDoc?.encryptedRefreshToken,
+        )
+        const refreshExpired = tokenDoc?.refreshExpiresAt &&
+          new Date(tokenDoc.refreshExpiresAt) <= new Date()
+        const connected = hasTokens && !refreshExpired
         return res.json({
           data: {
-            configured: true,
-            appKey: tokenDoc.appKey,
-            scope: tokenDoc.scope,
-            expiresAt: tokenDoc.expiresAt,
-            refreshExpiresAt: tokenDoc.refreshExpiresAt,
-            updatedAt: tokenDoc.updatedAt,
+            appConfigured,
+            configured: connected,
+            connected,
+            ...(connected ? {
+              scope: tokenDoc.scope,
+              expiresAt: tokenDoc.expiresAt,
+              refreshExpiresAt: tokenDoc.refreshExpiresAt,
+              updatedAt: tokenDoc.updatedAt,
+            } : {}),
           },
         })
       } catch {
@@ -128,11 +183,14 @@ export function createAdminAliExpressController({
         } catch {
           return apiError(res, 400, 'INVALID_REDIRECT_URI', 'redirectUri must be a valid URL.')
         }
-        if (configuredRedirectUri && redirectUri.trim() !== configuredRedirectUri) {
-          return apiError(res, 400, 'INVALID_REDIRECT_URI', 'redirectUri does not match the configured callback URL.')
+        if (!configuredAppKey || !configuredAppSecret ||
+          typeof configuredEncryptionKey !== 'string' ||
+          configuredEncryptionKey.length < 32 ||
+          !isAliExpressCallbackUri(configuredRedirectUri)) {
+          return apiError(res, 503, 'ALIEXPRESS_NOT_CONFIGURED', 'AliExpress server credentials and callback URL are not fully configured.')
         }
-        if (!configuredAppKey) {
-          return apiError(res, 500, 'ALIEXPRESS_NOT_CONFIGURED', 'AliExpress app key is not configured on the server.')
+        if (redirectUri.trim() !== configuredRedirectUri) {
+          return apiError(res, 400, 'INVALID_REDIRECT_URI', 'redirectUri does not match the configured callback URL.')
         }
         const state = randomBytes(32).toString('hex')
         await storePendingAuthState(state, redirectUri.trim())
@@ -167,8 +225,11 @@ export function createAdminAliExpressController({
         } catch {
           return apiError(res, 400, 'INVALID_REDIRECT_URI', 'redirectUri must be a valid URL.')
         }
-        if (!configuredAppKey || !configuredAppSecret || !configuredEncryptionKey) {
-          return apiError(res, 500, 'ALIEXPRESS_NOT_CONFIGURED', 'AliExpress server credentials are not configured.')
+        if (!configuredAppKey || !configuredAppSecret ||
+          typeof configuredEncryptionKey !== 'string' ||
+          configuredEncryptionKey.length < 32 ||
+          !isAliExpressCallbackUri(configuredRedirectUri)) {
+          return apiError(res, 503, 'ALIEXPRESS_NOT_CONFIGURED', 'AliExpress server credentials and callback URL are not fully configured.')
         }
         const doc = await consumePendingAuthState(state, redirectUri.trim())
         if (!doc) {
@@ -353,34 +414,80 @@ export function createAdminAliExpressController({
         if (!req.admin) {
           return apiError(res, 401, 'AUTHENTICATION_REQUIRED', 'Administrator authentication is required.')
         }
-        const { supplierProductId, productId, productData } = req.body || {}
-        if (!supplierProductId || typeof supplierProductId !== 'string') {
+        const body = req.body || {}
+        const { supplierProductId, productId, productData = {} } = body
+        if (typeof supplierProductId !== 'string' || !supplierProductId.trim()) {
           return apiError(res, 400, 'MISSING_SUPPLIER_PRODUCT_ID', 'Supplier product ID is required.')
         }
-        if (!productId || typeof productId !== 'string') {
-          return apiError(res, 400, 'MISSING_PRODUCT_ID', 'Product ID is required.')
+        if (!productData || typeof productData !== 'object' || Array.isArray(productData)) {
+          return apiError(res, 400, 'INVALID_PRODUCT_DATA', 'Product draft data must be an object.')
         }
-        if (!ObjectId.isValid(productId)) {
-          return apiError(res, 400, 'INVALID_PRODUCT_ID', 'Product ID is invalid.')
+        const unsupportedFields = Object.keys(productData)
+          .filter((field) => !IMPORTABLE_PRODUCT_FIELDS.has(field))
+        if (unsupportedFields.length > 0) {
+          return apiError(res, 400, 'INVALID_PRODUCT_FIELDS', 'Product draft contains unsupported fields.')
+        }
+        if (Object.hasOwn(productData, 'slug') && typeof productData.slug !== 'string') {
+          return apiError(res, 400, 'INVALID_PRODUCT_DATA', 'Product slug must be text.')
         }
 
-        const supplierProduct = await service.getProductDetails({ supplierProductId })
+        let objectId
+        if (productId !== undefined && productId !== null && productId !== '') {
+          if (typeof productId !== 'string' || !/^[a-f\d]{24}$/i.test(productId)) {
+            return apiError(res, 400, 'INVALID_PRODUCT_ID', 'Product ID must be a 24-character MongoDB ObjectId.')
+          }
+          objectId = new ObjectId(productId)
+        } else {
+          objectId = new ObjectId()
+        }
+        const productIdValue = objectId.toHexString()
+
+        const supplierProduct = await service.getProductDetails({ supplierProductId: supplierProductId.trim() })
         if (!supplierProduct) {
           return apiError(res, 404, 'SUPPLIER_PRODUCT_NOT_FOUND', 'Supplier product not found.')
         }
 
-        const existing = await productRepository.findById(productId)
+        const existing = await productRepo.findById(productIdValue)
         if (existing) {
           return apiError(res, 409, 'PRODUCT_EXISTS', 'Product identifier is already in use.')
         }
+        const existingSupplierProduct = await productRepo.collection.findOne({
+          supplierProductId: supplierProduct.supplierProductId,
+          status: { $ne: 'archived' },
+        })
+        if (existingSupplierProduct) {
+          return apiError(res, 409, 'SUPPLIER_PRODUCT_ALREADY_IMPORTED', 'This AliExpress product has already been imported.')
+        }
 
         const normalized = AliExpressService.normalizeSupplierProductForDraft(supplierProduct)
+        const draftName = Object.hasOwn(productData, 'name')
+          ? productData.name
+          : supplierProduct.supplierName
+        const slugSource = Object.hasOwn(productData, 'slug')
+          ? productData.slug
+          : draftName
+        const slugBase = slugify(slugSource) || 'aliexpress-product'
+        const slug = `${slugBase.slice(0, 167)}-${productIdValue.slice(-12)}`
         const productDoc = {
-          ...normalized,
           ...productData,
-          id: productId,
-          _id: new ObjectId(productId),
+          ...normalized,
+          name: draftName,
+          slug,
+          description: Object.hasOwn(productData, 'description')
+            ? productData.description
+            : supplierProduct.supplierDescription || '',
+          images: Object.hasOwn(productData, 'images')
+            ? productData.images
+            : normalized.supplierImages.map(({ url, altText }) => ({ url, altText })),
+          variants: Object.hasOwn(productData, 'variants') ? productData.variants : [],
+          inventory: Object.hasOwn(productData, 'inventory')
+            ? productData.inventory
+            : { trackingMode: 'untracked', quantity: null },
+          priceKobo: null,
+          id: productIdValue,
+          _id: objectId,
           status: 'draft',
+          verificationStatus: 'unverified',
           createdAt: new Date(),
           updatedAt: new Date(),
           revision: 1,
@@ -395,10 +502,10 @@ export function createAdminAliExpressController({
 
         await productRepository.create(validation.value)
 
-        if (req.body.createSupplierMapping) {
+        if (body.createSupplierMapping) {
           const mappingValidation = supplierProductModel.validateSupplierProduct({
-            supplierId: req.body.supplierId || 'aliexpress',
-            productId,
+            supplierId: body.supplierId || 'aliexpress',
+            productId: productIdValue,
             supplierReferenceId: supplierProduct.supplierProductId,
             supplierProductReference: supplierProduct.supplierProductId,
             priceKobo: Math.round((supplierProduct.supplierPrice || 0) * 100),
@@ -411,10 +518,13 @@ export function createAdminAliExpressController({
           }
         }
 
-        return res.status(201).json({ data: { id: productId, status: 'draft', supplierProductId } })
+        return res.status(201).json({ data: { id: productIdValue, status: 'draft', supplierProductId: supplierProduct.supplierProductId, slug } })
       } catch (error) {
         if (error instanceof AliExpressService.AliExpressError) {
           return apiError(res, error.statusCode || 500, error.code, error.message)
+        }
+        if (error?.code === 11000) {
+          return apiError(res, 409, 'SUPPLIER_PRODUCT_ALREADY_IMPORTED', 'This AliExpress product has already been imported.')
         }
         return apiError(res, 500, 'IMPORT_FAILED', 'Product import failed.')
       }

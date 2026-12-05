@@ -138,6 +138,55 @@ test('searchProducts returns normalized products', async () => {
   assert.ok(products[0].images.length === 2)
 })
 
+test('searchProducts bounds imported images and supplier variants to product model limits', async () => {
+  const skuVariants = Array.from({ length: 105 }, (_, index) => ({
+    id: `variant-${index + 1}`,
+    sku_code: `SKU-${index + 1}`,
+    sku_price: '10.50',
+    currency_code: 'USD',
+    sku_available_stock: 1,
+    sku_stock: true,
+  }))
+  const imageUrls = Array.from(
+    { length: 15 },
+    (_, index) => `https://images.example.test/${index + 1}.jpg`,
+  )
+  const client = createAliExpressClient(
+    { ...VALID_CONFIG, tokenRepository: makeTokenRepository() },
+    makeMockFetch([{
+      ok: true,
+      body: {
+        aliexpress_ds_text_search_response: {
+          result: {
+            rsp_code: '200',
+            products: {
+              product: [{
+                product_id: '12345',
+                product_title: 'Limited Product',
+                ae_item_base_info_dto: {
+                  product_id: '12345',
+                  subject: 'Limited Product',
+                  currency_code: 'USD',
+                },
+                product_detail_url: 'https://aliexpress.com/item/12345',
+                ae_multimedia_info_dto: { image_urls: imageUrls.join(';') },
+                ae_item_sku_info_dtos: {
+                  ae_item_sku_info_d_t_o: skuVariants,
+                },
+              }],
+            },
+          },
+        },
+      },
+    }]),
+  )
+
+  const [product] = await client.searchProducts({ keywords: 'limited' })
+
+  assert.equal(product.images.length, 12)
+  assert.equal(product.variants.length, 100)
+})
+
 test('searchProducts validates keywords', async () => {
   const fetchFn = makeMockFetch([{ ok: true, body: {} }])
   const config = { ...VALID_CONFIG, tokenRepository: makeTokenRepository() }

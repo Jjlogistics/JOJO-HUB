@@ -310,6 +310,10 @@ export async function deleteSupplierProduct(supplierId, productId) {
 }
 
 // AliExpress OAuth
+export async function getAliExpressConfig() {
+  return apiClient.get(`${ADMIN_API_BASE}/aliexpress/config`)
+}
+
 export async function initiateAliExpressAuth() {
   const redirectUri = import.meta.env.VITE_ALIEXPRESS_REDIRECT_URI ||
     new URL('/admin/aliexpress/callback', import.meta.env.VITE_SITE_URL || window.location.origin).toString()

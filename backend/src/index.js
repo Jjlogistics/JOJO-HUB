@@ -382,9 +382,11 @@ export async function start(port, { emailService: suppliedEmailService } = {}) {
     // Rate limiting remains enabled; only the per-test hit counts are cleared.
     await Promise.all(rateLimitStores.map((store) => store.resetAll()))
     const db = getDatabase()
-    const authService = new AuthService(db, env.JWT_SECRET, env.JWT_REFRESH_SECRET)
+    const authService = new AuthService(db, env.JWT_SECRET, env.JWT_REFRESH_SECRET, {
+      disableEmailVerification: env.DISABLE_EMAIL_VERIFICATION,
+    })
     const emailService = suppliedEmailService || new EmailService(env)
-    const authOptions = { emailService }
+    const authOptions = { emailService, disableEmailVerification: env.DISABLE_EMAIL_VERIFICATION }
     const authRouter = createAuthRoutes(authService, env.JWT_SECRET, authLimiter, refreshLimiter, authOptions)
     const versionedUserRouter = createUserRoutes(authService, env.JWT_SECRET, authLimiter, refreshLimiter, authOptions)
     app._authRouter = authRouter

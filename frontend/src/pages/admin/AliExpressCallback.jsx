@@ -61,7 +61,7 @@ export default function AliExpressCallback() {
         if (errCode === 'INVALID_STATE' || errStatus === 400) {
           setError(t('supplier.callback.error.invalidState'))
           setErrorCode(errCode || 'INVALID_STATE')
-        } else if (errCode === 'ALIEXPRESS_NOT_CONFIGURED' || errStatus === 500) {
+        } else if (errCode === 'ALIEXPRESS_NOT_CONFIGURED' || errStatus === 500 || errStatus === 503) {
           setError(t('supplier.callback.error.notConfigured'))
           setErrorCode(errCode || 'ALIEXPRESS_NOT_CONFIGURED')
         } else if (errCode === 'TOKEN_EXCHANGE_FAILED' || errStatus === 502) {

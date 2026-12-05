@@ -446,7 +446,7 @@ export function createAliExpressClient(config, fetchFn = fetch) {
     const variants = []
     if (Array.isArray(skuInfo)) {
       skuInfo.forEach((sku) => {
-        if (!sku || typeof sku !== 'object') return
+        if (!sku || typeof sku !== 'object' || variants.length >= 100) return
         variants.push({
           supplierVariantId: assertText(sku.id, 'Supplier variant ID', { max: 128 }),
           supplierSku: assertText(sku.sku_code, 'Supplier SKU', { max: 100 }),
@@ -463,7 +463,7 @@ export function createAliExpressClient(config, fetchFn = fetch) {
     if (typeof imageUrls === 'string' && imageUrls.trim()) {
       imageUrls.split(';').forEach((url) => {
         const trimmed = url.trim()
-        if (trimmed) {
+        if (trimmed && images.length < 12) {
           const urlValue = assertValidUrl(trimmed, 'Image URL')
           if (urlValue) {
             images.push({ url: urlValue, altText: assertText(item.product_title || baseInfo.subject || 'Product image', 'Alt text', { max: 250 }) })

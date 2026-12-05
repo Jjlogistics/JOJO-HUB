@@ -1,0 +1,8 @@
+To: person@example.com
+From: noreply@localhost
+Subject: Verify your JOJO HUB email address
+
+Verify your email address to activate your JOJO HUB account:
+http://localhost:5173/verify-email?token=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+
+This link expires in 24 hours. If you did not create an account, you can ignore this email.
